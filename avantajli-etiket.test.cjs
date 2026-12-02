@@ -120,3 +120,82 @@ test('invalid shipping inputs preserve the valid amount and do not save',()=>{
  assert(notices.every(n=>n[0].includes('kargo maliyeti')));
 });
 
+async function upload(c,headers,values,cells={}){
+ let reader;
+ c.FileReader=class{constructor(){reader=this;}readAsArrayBuffer(){}};
+ c.xlsxHazirla=async()=>{};
+ c.XLSX={read:(_bytes,options)=>{
+   assert.equal(options.cellNF,true);
+   return {SheetNames:['Etiket'],Sheets:{Etiket:cells}};
+ },utils:{
+   sheet_to_json:(_sheet,options)=>{assert.equal(options.range,0);return [['Açıklamalar'],headers,values];},
+   encode_cell:({r,c})=>String.fromCharCode(65+c)+(r+1)
+ }};
+ const input={files:[{name:'avantajli-etiket.xlsx'}],value:'selected'};
+ c.eaExcelYukle(input);
+ await reader.onload({target:{result:new ArrayBuffer(0)}});
+ assert.equal(input.value,'');
+}
+const excelHeaders=['MODEL KODU','ÜRÜN İSMİ','MÜŞTERİNİN GÖRDÜĞÜ FİYAT',
+ '1 YILDIZ ÜST FİYAT','2 YILDIZ ÜST FİYAT','3 YILDIZ ÜST FİYAT','KOMİSYON TARİFESİ',
+ 'GÜNCEL KOMİSYON ORANI','1 YILDIZ KOMİSYON ORANI','2 YILDIZ KOMİSYON ORANI','3 YILDIZ KOMİSYON ORANI'];
+const excelValues=(commissions=[17.3,17.3,14.5,11.9])=>['ECY-1','Test ürünü',929.9,967.47,863.04,783.69,'Var',...commissions];
+test('Excel commissions populate each label and profits instead of the old product commission',async()=>{
+ const {context:c,element,storage}=setup();
+ c.urunler=[{id:'ECY-1',alis:200,kargo:40,commissionRate:25}];
+ const main=JSON.stringify(c.urunler);
+ await upload(c,excelHeaders,excelValues(['%17,3','17,3','14.5','11,9 %']));
+ const u=c.data()[0];assert(u);assert.equal(u.komOran,17.3);
+ for(const [level,rate,price] of [[1,17.3,967.47],[2,14.5,863.04],[3,11.9,783.69]]){
+   assert.equal(c.eaKomisyon(u,level),rate);
+   assert.equal(u['net'+level],c.eaHesapla(price,200,40,rate));
+   assert.match(element('ea-tbody').innerHTML,new RegExp(`id="ea-kom${level}-0"[^>]+value="${rate}"`));
+ }
+ assert.equal(JSON.parse(storage.get('kp_etiket_test@example.invalid')).veri[0].excelKomisyon[2],14.5);
+ c.eaTazele();assert.equal(u.komOran,17.3);assert.equal(c.eaKomisyon(u,2),14.5);
+ assert.equal(JSON.stringify(c.urunler),main);
+});
+test('manual edits override Excel, survive navigation and reload, and clearing restores the Excel rate',async()=>{
+ const {context:c}=setup();c.urunler=[{id:'ECY-1',alis:200,kargo:40,commissionRate:25}];
+ await upload(c,excelHeaders,excelValues());
+ c.eaDegerGir(0,'kom2',c.input('5,5'),true);
+ c.setData([]);c.etiketSayfasiAc();const u=c.data()[0];
+ assert.equal(u.komOran,17.3);assert.equal(c.eaKomisyon(u,2),5.5);
+ assert.equal(u.net2,c.eaHesapla(863.04,200,40,5.5));
+ const input=c.input('');c.eaDegerGir(0,'kom2',input,true);
+ assert.equal(input.value,14.5);assert.equal(c.eaKomisyon(u,2),14.5);
+ assert.equal(u.net2,c.eaHesapla(863.04,200,40,14.5));
+ c.eaDegerGir(0,'kom3',c.input('1'),true);
+ await upload(c,excelHeaders,excelValues([19,18,12,0]));
+ assert.equal(c.data()[0].komOran,19);assert.equal(c.eaKomisyon(c.data()[0],2),12);
+ assert.equal(c.eaKomisyon(c.data()[0],3),0);
+});
+test('Excel percentage cells retain precision; ordinary small numbers and zero are not misinterpreted',async()=>{
+ const {context:c}=setup();
+ await upload(c,excelHeaders,excelValues([0,0.17356,0.5,0]),{I3:{z:'0.0%',w:'17.4%'},J3:{z:'0.00'},K3:{z:'0%'}});
+ const u=c.data()[0];assert.equal(u.komOran,0);
+ assert.equal(c.eaKomisyon(u,1),17.356);assert.equal(c.eaKomisyon(u,2),0.5);assert.equal(c.eaKomisyon(u,3),0);
+ c.urunler=[{id:'ECY-1',commissionRate:25}];c.eaTazele();assert.equal(u.komOran,0);
+});
+test('normalized star and named label headers load rates while tariff flags and commission amounts are ignored',async()=>{
+ const {context:c}=setup();
+ const headers=excelHeaders.slice(0,7).map(s=>s.toLocaleLowerCase('tr-TR').replace(/ /g,'\n'));
+ headers.push('Komisyon Oranı (%)','Avantajlı Komisyon','Çok Avantajlı Komisyonu','Süper Avantajlı Komisyon Oranı',
+   'Komisyon Tutarı (TL)','Trendyol Satış Komisyon Oranı');
+ await upload(c,headers,[...excelValues([20,19,15,10]),99,21]);
+ const u=c.data()[0];assert.equal(u.komOran,21);assert.equal(u.urunIsmi,'Test ürünü');
+ assert.equal(c.eaKomisyon(u,1),19);assert.equal(c.eaKomisyon(u,2),15);assert.equal(c.eaKomisyon(u,3),10);
+ assert.equal(u.f1Alt,967.47);assert.equal(u.komVar,true);
+});
+test('missing or invalid Excel rates fall back without erasing zero; general Excel rates also apply without product matches',async()=>{
+ const {context:c}=setup();c.urunler=[{id:'ECY-1',commissionRate:25}];
+ await upload(c,excelHeaders,excelValues(['',101,-1,'Var']));
+ assert.equal(c.data()[0].komOran,25);assert.equal(c.eaKomisyon(c.data()[0],1),25);
+ await upload(c,excelHeaders.slice(0,7),excelValues().slice(0,7));
+ assert.equal(c.eaKomisyon(c.data()[0],2),25);
+ c.urunler=[];
+ await upload(c,excelHeaders,excelValues([12,'',0,Infinity]));
+ assert.equal(c.data()[0].komOran,12);assert.equal(c.eaKomisyon(c.data()[0],1),12);
+ assert.equal(c.eaKomisyon(c.data()[0],2),0);assert.equal(c.eaKomisyon(c.data()[0],3),12);
+});
+
