@@ -5482,7 +5482,8 @@ function eaTazele(){
       if(!u._alisManuel) u.alis = urun.alis||0;
       // Kargo: kullanıcı etiket sayfasında manuel barem uyguladıysa onu koru, yoksa sistemden al
       if(!u._kargoManuel) u.kargo = urun.kargo||0;
-      u.komOran = urun.commissionRate||0;
+      u.komOran = eaGecerliKomisyon(u.excelKomisyon?.guncel)
+        ? u.excelKomisyon.guncel : (urun.commissionRate||0);
       u.image = urun.image||'';
       u.eslesme = true;
     }
@@ -5621,10 +5622,44 @@ function eaHesapla(satFiyat, alis, kargo, komOran){
 }
 
 // Etiket düzenlemeleri yalnızca bu analize aittir; ana ürün listesi değiştirilmez.
+function eaGecerliKomisyon(deger){
+  return typeof deger==='number' && Number.isFinite(deger) && deger>=0 && deger<=100;
+}
 function eaKomisyon(u, seviye){
   const deger=u['kom'+seviye];
-  return typeof deger==='number' && Number.isFinite(deger) && deger>=0 && deger<=100
-    ? deger : (u.komOran||0);
+  if(eaGecerliKomisyon(deger)) return deger;
+  const excel=u.excelKomisyon?.[seviye];
+  return eaGecerliKomisyon(excel) ? excel : (u.komOran||0);
+}
+function eaExcelBaslik(deger){
+  return String(deger??'').toLocaleUpperCase('tr-TR').normalize('NFD')
+    .replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'I').replace(/[^A-Z0-9]+/g,' ').trim();
+}
+function eaKomisyonSutunlari(basliklar){
+  const sutunlar={};
+  basliklar.forEach((baslik,indis)=>{
+    const h=eaExcelBaslik(baslik);
+    if(!h.includes('KOMISYON') || /TARIFE|TUTAR|\bTL\b|DURUM/.test(h)) return;
+    const yildiz=h.match(/\b([123])\s*YILDIZ/);
+    const seviye=yildiz ? Number(yildiz[1]) : /SUPER AVANTAJ/.test(h) ? 3
+      : /COK AVANTAJ/.test(h) ? 2 : /AVANTAJ/.test(h) ? 1 : 'guncel';
+    // Genel komisyon sütununu, güncel oranı açıkça belirten sütun varsa onunla değiştir.
+    if(sutunlar[seviye]===undefined || (seviye==='guncel' && /GUNCEL|MEVCUT|TRENDYOL|MUSTERININ/.test(h))) sutunlar[seviye]=indis;
+  });
+  return sutunlar;
+}
+function eaExcelKomisyonOku(ws,satir,sutun,deger){
+  if(sutun===undefined || deger===null || deger===undefined || String(deger).trim()==='') return null;
+  const hucre=ws[XLSX.utils.encode_cell({r:satir,c:sutun})];
+  let oran;
+  if(typeof deger==='number'){
+    // Excel yüzde hücrelerinde 0,173 saklayıp %17,3 gösterir. Normal 17,3 hücresini dönüştürme.
+    const format=String(hucre?.z||'').replace(/"[^"]*"|\\./g,'');
+    oran=deger*(format.includes('%') ? 100 : 1);
+  }else{
+    oran=eaGirdiSayisi(String(deger).trim().replace(/^%\s*|\s*%$/g,''));
+  }
+  return eaGecerliKomisyon(oran) ? Number(oran.toFixed(10)) : null;
 }
 function eaSonuclariHesapla(u){
   u.net1=u.alis>0 ? eaHesapla(u.f1Alt,u.alis,u.kargo,eaKomisyon(u,1)) : null;
@@ -5687,14 +5722,14 @@ function eaExcelYukle(input){
   reader.onload = async e => {
     try{
       await xlsxHazirla();
-      const wb = XLSX.read(new Uint8Array(e.target.result), {type:'array'});
+      const wb = XLSX.read(new Uint8Array(e.target.result), {type:'array',cellNF:true});
       const ws = wb.Sheets[wb.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json(ws, {header:1});
+      const rows = XLSX.utils.sheet_to_json(ws, {header:1,range:0});
       let hRow=-1, H={};
       for(let i=0;i<rows.length;i++){
-        if(rows[i] && rows[i].some(c=>String(c||'').includes('MODEL KODU'))){
+        if(rows[i] && rows[i].some(c=>eaExcelBaslik(c)==='MODEL KODU')){
           hRow=i;
-          rows[i].forEach((h,j)=>{ H[String(h||'').trim()]=j; });
+          rows[i].forEach((h,j)=>{ H[eaExcelBaslik(h)]=j; });
           break;
         }
       }
@@ -5704,18 +5739,24 @@ function eaExcelYukle(input){
         return;
       }
 
+      const komisyonSutunlari=eaKomisyonSutunlari(rows[hRow]);
       eaTumVeri = [];
       for(let i=hRow+1;i<rows.length;i++){
         const r = rows[i]; if(!r||!r[H['MODEL KODU']]) continue;
         const modelKodu = String(r[H['MODEL KODU']]||'').trim();
-        const urunIsmi  = String(r[H['ÜRÜN İSMİ']]||'').trim() || modelKodu;
-        const mevcut    = eaParseFiyat(r[H['MÜŞTERİNİN GÖRDÜĞÜ FİYAT']]);
+        const urunIsmi  = String(r[H['URUN ISMI']]||'').trim() || modelKodu;
+        const mevcut    = eaParseFiyat(r[H['MUSTERININ GORDUGU FIYAT']]);
         // Trendyol ekranı her yıldız seviyesinin ÜST sınırını gösteriyor:
         // Avantajlı = 1 YILDIZ ÜST, Çok Avantajlı = 2 YILDIZ ÜST, Süper Avantajlı = 3 YILDIZ ÜST
-        const f1Alt     = eaParseFiyat(r[H['1 YILDIZ ÜST FİYAT']]);
-        const f2Alt     = eaParseFiyat(r[H['2 YILDIZ ÜST FİYAT']]);
-        const f3Ust     = eaParseFiyat(r[H['3 YILDIZ ÜST FİYAT']]);
-        const komVar    = String(r[H['KOMİSYON TARİFESİ']]||'').trim()==='Var';
+        const f1Alt     = eaParseFiyat(r[H['1 YILDIZ UST FIYAT']]);
+        const f2Alt     = eaParseFiyat(r[H['2 YILDIZ UST FIYAT']]);
+        const f3Ust     = eaParseFiyat(r[H['3 YILDIZ UST FIYAT']]);
+        const komVar    = String(r[H['KOMISYON TARIFESI']]||'').trim()==='Var';
+        const excelKomisyon={};
+        Object.entries(komisyonSutunlari).forEach(([seviye,sutun])=>{
+          const oran=eaExcelKomisyonOku(ws,i,sutun,r[sutun]);
+          if(oran!==null) excelKomisyon[seviye]=oran;
+        });
 
         // Sistemdeki ürünle eşleştir (id, barcode, modelCode, title üzerinden - tüm rakam+harf temizlenmiş)
         const temizle = s => String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -5733,16 +5774,15 @@ function eaExcelYukle(input){
 
         const alis    = urun ? (urun.alis||0)  : 0;
         const kargo   = urun ? (urun.kargo||0) : 0;
-        const komOran = urun ? (urun.commissionRate||0) : 0;
+        const komOran = excelKomisyon.guncel ?? (urun ? (urun.commissionRate||0) : 0);
         const image   = urun ? (urun.image||'') : '';
 
-        eaTumVeri.push({
+        const analiz={
           modelKodu, urunIsmi, mevcut, f1Alt, f2Alt, f3Ust, komVar,
-          alis, kargo, komOran, image, eslesme: !!urun,
-          net1: alis>0 ? eaHesapla(f1Alt,alis,kargo,komOran) : null,
-          net2: alis>0 ? eaHesapla(f2Alt,alis,kargo,komOran) : null,
-          net3: alis>0 ? eaHesapla(f3Ust,alis,kargo,komOran) : null,
-        });
+          alis, kargo, komOran, excelKomisyon, image, eslesme: !!urun,
+        };
+        eaSonuclariHesapla(analiz);
+        eaTumVeri.push(analiz);
       }
 
       if(eaTumVeri.length===0){
