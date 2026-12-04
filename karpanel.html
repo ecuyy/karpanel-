@@ -1639,6 +1639,7 @@ footer.kft::before{
 /* SADECE ust menu: '> nav' kenar cubugundaki <nav class=kd-nav> ile karismaz */
 body.app-mode > nav{display:none}
 body.app-mode #iletisim,
+body.app-mode .kh-excel-section,
 body.app-mode #kh-faq{display:none!important}
 body.app-mode{background:linear-gradient(180deg,#FAF8F5 0%,#FBFAF8 40%,#F7F5F1 100%)}
 
@@ -5164,7 +5165,13 @@ async function loadUser(){
   }catch(e){currentUser=null;showGuestUI();}
 }
 
+function syncExcelPromo(){
+  document.querySelectorAll('.kh-excel-section').forEach(el=>{
+    el.style.display=currentUser ? 'none' : '';
+  });
+}
 function applyUser(){
+  syncExcelPromo();
   document.getElementById('auth-btns').style.display='none';
   document.getElementById('user-pill').style.display='flex';
   document.getElementById('user-av').textContent=currentUser.ad.charAt(0).toUpperCase();
@@ -5209,6 +5216,7 @@ function applyUser(){
   loadSavedUrunler();
 }
 function showGuestUI(){
+  syncExcelPromo();
   document.getElementById('auth-btns').style.display='flex';
   document.getElementById('user-pill').style.display='none';
   document.getElementById('nav-dashboard-btn').style.display='none';
@@ -5221,6 +5229,7 @@ function showGuestUI(){
   if(lcUcretsiz2) lcUcretsiz2.style.display='none';
 }
 function applyUserTrialBitti(){
+  syncExcelPromo();
   document.getElementById('auth-btns').style.display='none';
   document.getElementById('user-pill').style.display='flex';
   document.getElementById('user-av').textContent=currentUser.ad.charAt(0).toUpperCase();
