@@ -1,4 +1,4 @@
-# KomisyonHesap API test sürümü · 23 Aralık 2026
+# KomisyonHesap API ve ön muhasebe test sürümü · 23 Aralık 2026
 
 Bu geliştirme `feat/trendyol-api-preview-20261223` dalındadır. Başlangıç commit'i `e16172400a182466252b28785a3bed1f17cddb9c`.
 
@@ -35,11 +35,30 @@ Bu geliştirme `feat/trendyol-api-preview-20261223` dalındadır. Başlangıç c
 
 ## Finansal sonuç tanımı
 
+### Ön muhasebe · v0.2
+
+“Yakında” alanı çalışan bir ön muhasebe bölümüne dönüştürüldü. Banka/kasa hesapları, kredi kartları, gelir-gider, transfer/kart borcu ödemesi, cari borç/alacak, tahsilat/ödeme ve gelecek ödeme planları eklendi. Genel bakışta gelir-gider özeti bulunur.
+
+- Bütün başlangıç bakiyeleri ve hareketler örnektir. Demo kayıtları yalnızca açık sekmede tutulur ve yenilenince sıfırlanır; gerçek banka veya müşteri verisi aktarılmadı.
+- Banka/kasa bakiyesi hareketlerden türetilir. Kredi kartı harcaması borcu artırır ve limiti azaltır; bankadan karta ödeme borcu azaltır. Transferler gelir/gider sayılmaz.
+- Cari borç/alacak kaydı, kayıtlı gider/gelir toplamına girer. Sonraki tahsilat veya ödeme, banka ve cari bakiyeyi birlikte günceller; geliri/gideri tekrar oluşturmaz. Açılış bakiyeleri dönemin geliri/gideri değildir.
+- Bu ön muhasebe raporu manuel kayıtları kapsar; Trendyol ürün sonucu ile otomatik birleştirilmez. Gerçek banka transferi yapmaz. KDV veya vergi mutabakatı değildir.
+- Tarih filtresi gelir-gider ve hareket listesini sınırlar. Hesap/cari bakiyeler bitiş tarihine kadar kümülatiftir; önceki dönem bakiyeleri kaybolmaz.
+- Plan tarihi gelmesi bakiye değiştirmez. Kullanıcının “ödendi/tahsil edildi olarak kaydet” onayıyla gerçekleşme gününde bir hareket oluşur. Mevcut cari borç ödemesi için ayrı cari ödeme akışı kullanılır.
+- Kayıtlar geri alınabilir biçimde iptal edilir; hareket ve işlem izi korunur. Bağlı ödeme nedeniyle negatif cari bakiye oluşacaksa iptal reddedilir.
+- İşlem kimlikleri tekrarlanan isteği çoğaltmaz. Bağlantılı test sunucusunda `previewBooks` koleksiyonu, oturumdan gelen işletme kimliği ile ayrılır. Revizyon kontrolü eşzamanlı kayıpları önler.
+- Sunucuya `GET/POST /api/accounting` eklendi. Kimlik doğrulama, CSRF ve kesin Origin kontrolü uygulanır. Ön muhasebe için Trendyol API bağlantısı zorunlu değildir; ayrı test veritabanı ve test oturumu yine gereklidir.
+- Kayıtlı gelir-gider farkı, yalnız bu defterdeki brüt tutarlardır. Stok değerlemesi, amortisman, KDV mutabakatı ve vergileri içeren resmî net kâr değildir.
+
+Uygulama değişiklikleri: [CHANGELOG.md](CHANGELOG.md).
+
+### Trendyol ürün sonucu
+
 Bu sürümde gösterilen:
 
 `KDV dâhil satış − KDV dâhil tarihsel alış maliyeti − eşleşen komisyon − eşleşen gönderi kargosu − eşleşen hizmet bedeli`
 
-Bu bir ürün katkı sonucudur; tam işletme net kârı değildir. Alış KDV oranı saklanır ancak KDV hariç faaliyet kârı, indirilecek/hesaplanan KDV mutabakatı, reklam ve genel giderler, stopaj/nakit ayrımı, yıllık vergiler ve resmî muhasebe bu aşamada hesaplanmaz. Bu tanım ekranda da belirtilir. Gerçek hesapların finans örnekleriyle mutabakatı ve mali müşavir kontrolü tamamlanmadan sonuç 'kesin net kâr' olarak sunulmamalı.
+Bu bir ürün katkı sonucudur; tam işletme net kârı değildir. Alış KDV oranı saklanır ancak KDV hariç faaliyet kârı, indirilecek/hesaplanan KDV mutabakatı, reklam ve genel giderlerin Trendyol sonucuna birleştirilmesi, stopaj/nakit ayrımı, yıllık vergiler ve resmî muhasebe bu aşamada hesaplanmaz. Bu tanım ekranda da belirtilir. Gerçek hesapların finans örnekleriyle mutabakatı ve mali müşavir kontrolü tamamlanmadan sonuç 'kesin net kâr' olarak sunulmamalı.
 
 ## Gerçek bağlantı için ayrı ortam (henüz yapılandırılmadı)
 
@@ -68,7 +87,7 @@ Her veri okuma/yazma oturumdan türetilen işletme ve satıcı kapsamını kulla
 
 `node --test *.test.cjs *.test.js api-preview/test/*.test.cjs`
 
-İlk doğrulama: mevcut testlerle toplam 98 kontrol, tamamı geçti; 22 yeni kontrol. Yeni kontroller: tarihsel maliyet/adet, Türkiye gün sınırı, zarar, iptal/iade, eksik tutar, mükerrer kayıt, tenant ayrımı, kimlik doğrulama/CSRF/Origin, sırların yanıta çıkmaması, şifreli kayıt işlevi, yalnız GET, API hata maskeleme ve eksik sayfalama.
+API ilk doğrulaması: mevcut testlerle toplam 98 kontrol, tamamı geçti; 22 yeni kontrol. Ön muhasebe için 22 ek kontrol yazıldı. Kapsam: tarihsel maliyet/adet, Türkiye gün sınırı, zarar, iptal/iade, eksik tutar, mükerrer kayıt, tenant ayrımı, kimlik doğrulama/CSRF/Origin, sırların yanıta çıkmaması, şifreli kayıt işlevi, yalnız GET, API hata maskeleme, eksik sayfalama; banka/cari eşzamanlı güncelleme, kart limiti/borç, transferlerin dışlanması, tahsilatın ikinci kez gelir sayılmaması, iptal/geri alma, planın onaysız işlenmemesi, revizyon kontrolü ve tekrar istekleri.
 
 ## Devam sırası
 

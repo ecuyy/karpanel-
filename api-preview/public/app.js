@@ -4,6 +4,7 @@ const math = window.KHProfit;
 const money = n => n == null ? '—' : new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(n / 100);
 const dateText = value => new Intl.DateTimeFormat('tr-TR', { day: '2-digit', month: 'short' }).format(new Date(value));
 let data = window.KHDemo(), meta = { mode: 'demo' }, activeTab = 'overview';
+const books = window.KHAccounting.create({ el: $, node, money, api, message, mode: () => meta.mode, changed: () => render() });
 let messageTimer;
 function node(tag, text, cls) { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; }
 function message(text, error = false) { clearTimeout(messageTimer); $('message').textContent = text; $('message').className = 'message' + (error ? ' error' : ''); $('message').hidden = false; messageTimer = setTimeout(() => { $('message').hidden = true; }, 12000); }
@@ -27,9 +28,9 @@ function tab(name) {
   activeTab = name;
   document.querySelectorAll('.tab-panel').forEach(n => { n.hidden = n.id !== name; });
   document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.tab === name));
-  const titles = { overview: ['Mağaza özeti', 'Satış, maliyet ve kesintilerini aynı ekranda takip et.', 'Genel bakış'], orders: ['Siparişler', 'Tamamlanan hesapları ve eşleşme bekleyenleri incele.', 'Siparişler'], products: ['Alış fiyatları', 'Ürün maliyetini bir kez gir; satışlarda otomatik kullanılsın.', 'Alış fiyatları'], connection: ['Trendyol bağlantısı', 'Mağazanı bağla, verilerini güvenli test ortamında incele.', 'Bağlantı'] };
+  const titles = { overview: ['Mağaza özeti', 'Satış, maliyet ve kesintilerini aynı ekranda takip et.', 'Genel bakış'], orders: ['Siparişler', 'Tamamlanan hesapları ve eşleşme bekleyenleri incele.', 'Siparişler'], products: ['Alış fiyatları', 'Ürün maliyetini bir kez gir; satışlarda otomatik kullanılsın.', 'Alış fiyatları'], connection: ['Trendyol bağlantısı', 'Mağazanı bağla, verilerini güvenli test ortamında incele.', 'Bağlantı'], accounting: ['Ön muhasebe', 'Gelir, gider, banka ve cari hesaplarını birlikte takip et.', 'Ön muhasebe'] };
   $('page-title').textContent = titles[name][0]; $('page-subtitle').textContent = titles[name][1]; $('crumb').textContent = titles[name][2];
-  $('filters').hidden = !['overview', 'orders'].includes(name);
+  $('filters').hidden = !['overview', 'orders', 'accounting'].includes(name);
 }
 function table(headers) {
   const el = node('table'), head = node('thead'), row = node('tr'), body = node('tbody');
@@ -105,6 +106,7 @@ function render() {
   $('pending-detail').replaceChildren();
   for (const order of rows.filter(o => o.state === 'pending')) { const n = node('div', null, 'pending-row'); n.append(node('strong', order.orderNumber), node('span', order.missing.join(' · '))); $('pending-detail').append(n); }
   orders($('recent-orders'), rows.slice(0, 5)); orders($('all-orders'), rows); chart(rows); productTable();
+  books.render({ from, to });
   $('sync-stamp').textContent = data.lastSync ? (meta.mode === 'demo' ? 'Örnek hesap: ' : 'Son aktarım: ') + new Date(data.lastSync).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : meta.mode === 'demo' ? 'Örnek veri seti' : 'Henüz aktarım yok';
   if (meta.mode === 'connected') {
     $('shop-name').textContent = data.sellerId ? 'Mağaza ' + data.sellerId : 'Mağaza bağlanmadı'; $('shop-sub').textContent = 'Ayrı test hesabı · TRY';
@@ -145,7 +147,7 @@ $('disconnect').addEventListener('click', async () => {
 $('login-dialog').addEventListener('cancel', e => e.preventDefault());
 $('login-form').addEventListener('submit', async e => {
   e.preventDefault(); e.submitter.disabled = true;
-  try { const result = await api('/api/login', { email: $('login-email').value, password: $('login-password').value }); meta.csrf = result.csrf; data = await api('/api/dashboard'); $('login-dialog').close(); render(); }
+  try { const result = await api('/api/login', { email: $('login-email').value, password: $('login-password').value }); meta.csrf = result.csrf; data = await api('/api/dashboard'); await books.load(); $('login-dialog').close(); render(); }
   catch (err) { $('login-error').textContent = err.message; } finally { $('login-password').value = ''; e.submitter.disabled = false; }
 });
 async function init() {
@@ -158,11 +160,12 @@ async function init() {
     if (!['demo', 'connected'].includes(meta.mode)) throw Error('Test modu doğrulanamadı.');
     if (meta.mode === 'connected') {
       data = { mode: 'connected', products: [], costs: [], orders: [], lastSync: null };
+      books.clear();
       $('notice').replaceChildren(node('p', 'Ayrı test ortamı · Türkiye / TL · İlk sürüm son 14 günü kapsar. Gerçek kayıtlar yalnızca test hesabında işlenir.'));
       $('connection-help').textContent = 'Bilgiler bağlantı doğrulandıktan sonra şifreli kaydedilir. Kaydedilmiş API anahtarları bu ekranda yeniden gösterilmez.';
       for (const id of ['seller-id', 'api-key', 'api-secret', 'connect']) $(id).disabled = false;
       render();
-      if (!meta.authenticated) $('login-dialog').showModal(); else { data = await api('/api/dashboard'); render(); }
+      if (!meta.authenticated) $('login-dialog').showModal(); else { data = await api('/api/dashboard'); await books.load(); render(); }
     }
   } catch (err) { $('refresh').disabled = true; message(err.message, true); }
 }

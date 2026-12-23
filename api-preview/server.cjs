@@ -7,12 +7,15 @@ const { settings, connectStore, validateCost } = require('./store.cjs');
 const { client: trendyol, credentials, IntegrationError } = require('./trendyol.cjs');
 const { verifyPassword } = require('../member-security');
 const { report } = require('./public/model');
+const Book = require('./public/book');
+const { createBookStore } = require('./book-store.cjs');
 const COOKIE = '__Host-kh_api_test';
 const hash = s => crypto.createHash('sha256').update(s).digest('hex');
 const equal = (a, b) => typeof a === 'string' && typeof b === 'string' && Buffer.byteLength(a) === Buffer.byteLength(b) && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 async function createApp(options = {}) {
   const config = options.config || settings(process.env);
   const backend = config.mode === 'connected' ? options.backend || await connectStore(config) : null;
+  const books = backend ? createBookStore(backend.db) : null;
   const origin = new URL(options.origin || process.env.KH_PREVIEW_ORIGIN || process.env.RENDER_EXTERNAL_URL || 'http://localhost:3100').origin;
   if (config.mode === 'connected' && !origin.startsWith('https://') && !origin.startsWith('http://localhost:')) throw Error('Test bağlantısı HTTPS gerektirir');
   const sessions = new Map(), attempts = new Map(), locks = new Set(), lastSync = new Map();
@@ -44,7 +47,7 @@ async function createApp(options = {}) {
     locks.add(tenant);
     try { return await fn(); } finally { locks.delete(tenant); }
   }
-  const files = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'application/javascript'], '/app.css': ['app.css', 'text/css'], '/model.js': ['model.js', 'application/javascript'], '/demo.js': ['demo.js', 'application/javascript'], '/robots.txt': ['robots.txt', 'text/plain'] };
+  const files = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'application/javascript'], '/app.css': ['app.css', 'text/css'], '/model.js': ['model.js', 'application/javascript'], '/demo.js': ['demo.js', 'application/javascript'], '/book.js': ['book.js', 'application/javascript'], '/book.css': ['book.css', 'text/css'], '/book-ui.js': ['book-ui.js', 'application/javascript'], '/robots.txt': ['robots.txt', 'text/plain'] };
   async function handle(req, res) {
     const json = (status, value) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(value)); };
     res.setHeader('Cache-Control', 'private, no-store');
@@ -83,6 +86,11 @@ async function createApp(options = {}) {
       }
       if (!s.tenantId) throw new IntegrationError('LOGIN_REQUIRED', 'Test hesabınızla giriş yapın.', 401);
       const store = backend.store, tenantId = s.tenantId;
+      if (route === '/api/accounting' && req.method === 'GET') return json(200, await books.read(tenantId));
+      if (route === '/api/accounting' && req.method === 'POST') {
+        const input = await body(req);
+        return await lock(tenantId, async () => json(200, await books.command(tenantId, input, new Date(clock()).toISOString())));
+      }
       if (route === '/api/logout' && req.method === 'POST') { sessions.delete(s.id); res.setHeader('Set-Cookie', COOKIE + '=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0'); return json(200, { ok: true }); }
       if (route === '/api/connection' && req.method === 'POST') {
         const input = credentials(await body(req));
@@ -116,8 +124,8 @@ async function createApp(options = {}) {
       }
       return json(404, { error: 'İşlem bulunamadı.' });
     } catch (error) {
-      const safe = error instanceof IntegrationError;
-      return json(safe ? error.status : 500, { error: safe ? error.message : 'İşlem tamamlanamadı. Test yapılandırmasını kontrol edin.', code: safe ? error.code : 'INTERNAL' });
+      const safe = error instanceof IntegrationError || error instanceof Book.BookError;
+      return json(safe ? error.status || 400 : 500, { error: safe ? error.message : 'İşlem tamamlanamadı. Test yapılandırmasını kontrol edin.', code: safe ? error.code : 'INTERNAL' });
     }
   }
   return { handle, close: async () => { sessions.clear(); await backend?.close?.(); } };
