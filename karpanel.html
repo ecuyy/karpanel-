@@ -5163,12 +5163,8 @@ async function loadUser(){
     const data=await response.json();
     currentUser={...data.user,trialBitis:data.user.trialBitisTarihi};
     localStorage.setItem('kp_user',JSON.stringify(currentUser));
-    if(currentUser.trialBitti){applyUserTrialBitti();return;}
     applyUser();
-    if(!currentUser.premium){setTimeout(()=>document.getElementById('pay-overlay')?.classList.add('open'),500);}
-    else if(localStorage.getItem('kp_inapp')==='1'){
-      goApp();const view=localStorage.getItem('kp_lastview')||'panel';if(typeof kdGo==='function')kdGo(view);
-    }
+    // Opening the public website never navigates into a member workspace.
   }catch(e){currentUser=null;showGuestUI();}
 }
 
