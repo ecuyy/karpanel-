@@ -3605,7 +3605,7 @@ body.app-mode #kd-uyelik .ku-grid>.kd-card:last-child .kd-form-foot{flex-directi
       <div class="user-pill" id="user-pill" style="display:none">
         <div class="user-avatar" id="user-av">U</div>
         <span class="user-name" id="user-name"></span>
-        <button class="btn-logout-sm" onclick="goApp();kdGo('uyelik')" style="color:var(--or);margin-right:4px">Hesabım</button>
+        <button class="btn-logout-sm" onclick="goApp('legacy');kdGo('uyelik')" style="color:var(--or);margin-right:4px">Hesabım</button>
         <button class="btn-logout-sm" onclick="logout()">Çıkış</button>
       </div>
       <div id="auth-btns" style="display:flex;gap:8px;align-items:center">
@@ -3633,17 +3633,17 @@ body.app-mode #kd-uyelik .ku-grid>.kd-card:last-child .kd-form-foot{flex-directi
       <!-- SOL -->
       <div>
         <div class="khm-badge"><i></i>Trendyol satıcıları için akıllı kârlılık paneli</div>
-        <h1>Trendyol Kâr Hesaplama<br><em>Excel ile Toplu Analiz</em></h1>
-        <p class="khm-lead"><strong style="color:#14110E">Satış yaparken zarar etme.</strong> Ürün Excel'ini yükle, alış ve kargo maliyetini gir. Komisyon, KDV, %1 stopaj ve hizmet bedeli dâhil <strong style="color:#14110E">gerçek net kârını</strong> saniyeler içinde gör.</p>
+        <h1>Trendyol Kâr Hesaplama<br><em>API ile Otomatik Analiz</em></h1>
+        <p class="khm-lead"><strong style="color:#14110E">Satış yaparken zarar etme.</strong> Trendyol API’nle bağlan, ürünlerin otomatik gelsin. Yalnızca KDV dahil alış maliyetini gir. Komisyon, KDV, %1 stopaj ve hizmet bedeli dâhil <strong style="color:#14110E">gerçek net kârını</strong> saniyeler içinde gör.</p>
 
         <div class="khm-ticks">
           <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="11" fill="#16A34A"/><path d="M7 12.4l3.2 3.1L17 8.7" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Kurulum gerektirmez</span>
-          <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="11" fill="#16A34A"/><path d="M7 12.4l3.2 3.1L17 8.7" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Excel tarayıcıda hesaplanır</span>
+          <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="11" fill="#16A34A"/><path d="M7 12.4l3.2 3.1L17 8.7" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Ürünler API’den otomatik alınır</span>
           <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="11" fill="#16A34A"/><path d="M7 12.4l3.2 3.1L17 8.7" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg> 1 dakikada sonuç</span>
         </div>
 
         <div class="khm-cta-row">
-          <button type="button" class="khm-btn-or khm-trial-neon" onclick="trackCta('hero_trial');openAuth('kayit')">Kendi Excel'inle 3 Gün Ücretsiz Dene <span style="font-size:15px">→</span></button>
+          <button type="button" class="khm-btn-or khm-trial-neon" onclick="trackCta('hero_trial');openAuth('kayit')">3 Gün Ücretsiz Dene <span style="font-size:15px">→</span></button>
         </div>
         <p style="margin:14px 0 0;font-size:14px;line-height:1.5"><a href="/trendyol-komisyon-hesaplama" onclick="trackCta('hero_free_calculator')" style="color:#F4E8D9;text-underline-offset:4px">Üye olmadan tek ürünün kârını hesapla →</a></p>
 
@@ -3783,7 +3783,7 @@ body.app-mode #kd-uyelik .ku-grid>.kd-card:last-child .kd-form-foot{flex-directi
     <div style="text-align:center;margin-bottom:52px">
       <div data-anim class="khm-eyebrow">Nasıl Çalışır?</div>
       <h2 data-anim class="khm-h2">3 adımda gerçek kârını gör</h2>
-      <p data-anim class="khm-sub">Excel dosyanı yükle, maliyetlerini gir; komisyon, KDV, stopaj ve kargo sonrası net sonucunu saniyeler içinde gör.</p>
+      <p data-anim class="khm-sub">Trendyol API’nle bağlan, KDV dahil alış maliyetlerini gir; eşleşen komisyon, kargo, hizmet bedeli, KDV farkı ve stopajla kârlılığını takip et.</p>
       <div data-anim class="khm-chips">
         <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4 4 10-10" stroke="#16A34A" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Teknik bilgi gerekmez</span>
         <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4 4 10-10" stroke="#16A34A" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Excel tarayıcıda hesaplanır</span>
@@ -3803,8 +3803,8 @@ body.app-mode #kd-uyelik .ku-grid>.kd-card:last-child .kd-form-foot{flex-directi
               <div class="sicon" style="background:#14110E"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></div>
               <div style="flex:1">
                 <div style="display:flex;align-items:center;gap:10px;margin-bottom:5px"><span style="font-size:10.5px;font-weight:800;color:#F27A1A;letter-spacing:.06em;background:#FDEEDD;padding:2px 8px;border-radius:100px">ADIM 01</span><span style="font-size:12px;color:#A8A29E;font-weight:600">≈ 1 dakika</span></div>
-                <div style="font-size:17px;font-weight:800;margin-bottom:5px">Ürün listesini Excel olarak indir</div>
-                <div style="font-size:13.5px;color:#57534E;line-height:1.6">Trendyol Partner Panel'den ürün listesini Excel formatında indir. Ek kurulum veya teknik işlem gerekmez.</div>
+                <div style="font-size:17px;font-weight:800;margin-bottom:5px">Kendi Trendyol API’nle bağlan</div>
+                <div style="font-size:13.5px;color:#57534E;line-height:1.6">Satıcı ID, API Key ve API Secret bilgilerini güvenli bağlantı ekranına gir. Her mağaza kendi hesabında takip edilir.</div>
               </div>
               <span class="arw" style="color:#C9C1B6;font-size:20px;align-self:center">→</span>
             </div>
@@ -3816,8 +3816,8 @@ body.app-mode #kd-uyelik .ku-grid>.kd-card:last-child .kd-form-foot{flex-directi
               <div class="sicon" style="background:linear-gradient(135deg,#F27A1A,#E0640C)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h5l2 2h5a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg></div>
               <div style="flex:1">
                 <div style="display:flex;align-items:center;gap:10px;margin-bottom:5px"><span style="font-size:10.5px;font-weight:800;color:#F27A1A;letter-spacing:.06em;background:#FDEEDD;padding:2px 8px;border-radius:100px">ADIM 02</span><span style="font-size:12px;color:#A8A29E;font-weight:600">Otomatik aktarım</span></div>
-                <div style="font-size:17px;font-weight:800;margin-bottom:5px">Alış fiyatı ve kargo maliyetini gir</div>
-                <div style="font-size:13.5px;color:#57534E;line-height:1.6">Satış fiyatı ve komisyon otomatik gelir. Sen yalnızca alış fiyatını ve kargo maliyetini tamamlarsın.</div>
+                <div style="font-size:17px;font-weight:800;margin-bottom:5px">KDV dahil alış maliyetini gir</div>
+                <div style="font-size:13.5px;color:#57534E;line-height:1.6">Ürünler, siparişler ve API’nin sunduğu finans kayıtları otomatik alınır. Ürün başına yalnızca KDV dahil alış maliyetini tamamla.</div>
               </div>
               <span class="arw" style="color:#C9C1B6;font-size:20px;align-self:center">→</span>
             </div>
@@ -3894,10 +3894,10 @@ body.app-mode #kd-uyelik .ku-grid>.kd-card:last-child .kd-form-foot{flex-directi
     <div class="kh-trial-copy">
       <div class="kh-trial-eyebrow"><span aria-hidden="true"></span>3 GÜN ÜCRETSİZ · TAM ERİŞİM</div>
       <h2 id="kh-trial-title">Önce kendi ürünlerinle dene.<br><em>Kazancını gör, sonra karar ver.</em></h2>
-      <p class="kh-trial-description">Örnek ürünlerle değil, kendi Trendyol ürünlerinle başla. Excel dosyanı yükle, alış ve kargo maliyetlerini gir; kârlı ve zararlı ürünlerini tek ekranda incele.</p>
+      <p class="kh-trial-description">Kendi Trendyol API’nle bağlan. Ürünlerin otomatik gelsin; KDV dahil alış maliyetlerini girerek ürün ve sipariş kârlılığını, banka, cari ve gider kayıtlarını takip et.</p>
       <div class="kh-trial-steps" aria-label="Ücretsiz denemeye başlama adımları">
         <div><span>01</span><strong>Üye ol</strong><small>Hesabını oluştur.</small></div>
-        <div><span>02</span><strong>Excel’ini yükle</strong><small>Kendi ürünlerinle çalış.</small></div>
+        <div><span>02</span><strong>API’ni bağla</strong><small>Ürünlerin otomatik gelsin.</small></div>
         <div><span>03</span><strong>Kârını incele</strong><small>Maliyetlerini gir, sonucu gör.</small></div>
       </div>
       <button type="button" class="kh-trial-start" onclick="trackCta('trial_section');openAuth('kayit')">3 Gün Ücretsiz Denemeye Başla <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
@@ -3908,7 +3908,7 @@ body.app-mode #kd-uyelik .ku-grid>.kd-card:last-child .kd-form-foot{flex-directi
       <div class="kh-trial-duration"><span class="kh-trial-number">03</span><div><strong>gün</strong><span>kendi ürünlerinle<br>ücretsiz keşfet</span></div></div>
       <div class="kh-trial-pass-divider"></div>
       <h3>Gerçek verilerinle,<br>daha net kararlar.</h3>
-      <ul class="kh-trial-features"><li><span aria-hidden="true">✓</span>Excel ile toplu ürün analizi</li><li><span aria-hidden="true">✓</span>Komisyon, KDV ve kargo dökümü</li><li><span aria-hidden="true">✓</span>Kârlı ve zararlı ürünleri karşılaştırma</li></ul>
+      <ul class="kh-trial-features"><li><span aria-hidden="true">✓</span>Trendyol API ile otomatik ürün aktarımı</li><li><span aria-hidden="true">✓</span>Komisyon, KDV ve kargo dökümü</li><li><span aria-hidden="true">✓</span>Kârlı ve zararlı ürünleri karşılaştırma</li></ul>
       <div class="kh-trial-pass-note"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Deneme için ödeme bilgisi istenmez.</div>
     </aside>
   </section>
@@ -3963,7 +3963,7 @@ body.app-mode #kd-uyelik .ku-grid>.kd-card:last-child .kd-form-foot{flex-directi
           <div class="kpr-group">
             <div class="kpr-group-h">Analiz</div>
             <ul>
-            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l4.5 4.5L19.5 6.5"/></svg><span>Excel ile toplu ürün aktarımı</span></li>
+            <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l4.5 4.5L19.5 6.5"/></svg><span>Trendyol API ile otomatik aktarım</span></li>
             <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l4.5 4.5L19.5 6.5"/></svg><span>Sınırsız ürün analizi</span></li>
             <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l4.5 4.5L19.5 6.5"/></svg><span>Komisyon + KDV + stopaj + hizmet bedeli</span></li>
             <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l4.5 4.5L19.5 6.5"/></svg><span>Ürün bazında ayrıntılı kâr dökümü</span></li>
@@ -4757,7 +4757,7 @@ body.app-mode #kd-uyelik .ku-grid>.kd-card:last-child .kd-form-foot{flex-directi
 <!-- ÜCRETSİZ DENEME ÇAĞRISI -->
 <div class="how-section khm kh-footer-trial-band">
     <section class="kh-footer-trial" aria-labelledby="kh-footer-trial-title">
-      <div class="kh-footer-trial-copy"><h2 id="kh-footer-trial-title"><span class="kh-footer-trial-highlight">3 gün</span> boyunca,<br>kendi ürünlerinle çalış.</h2><p>Excel’ini yükle. Ürünlerinin kârını ve zararını gör.</p></div>
+      <div class="kh-footer-trial-copy"><h2 id="kh-footer-trial-title"><span class="kh-footer-trial-highlight">3 gün</span> boyunca,<br>kendi ürünlerinle çalış.</h2><p>Trendyol API’nle bağlan. Alış maliyetlerini gir, kârlılığını takip et.</p></div>
       <div class="kh-footer-trial-action"><button type="button" class="kh-footer-start" onclick="trackCta('footer_trial');openAuth('kayit')">3 Gün Ücretsiz Dene <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><span>Kredi kartı gerekmez · Otomatik ödeme yok.</span></div>
     </section>
 </div>
@@ -5126,8 +5126,9 @@ function trackPurchaseConversion(){
 }
 
 // ── NAVIGATION ──
-function goApp(){
+function goApp(mode){
   if(currentUser && currentUser.trialBitti){ const o=document.getElementById('pay-overlay'); if(o) o.classList.add('open'); return; }
+  if(currentUser && mode!=='legacy' && new URLSearchParams(location.search).get('legacy')!=='1'){ try{localStorage.setItem('kp_inapp','1');}catch(e){} location.assign('/panel'); return; }
   try{ localStorage.setItem('kp_inapp','1'); }catch(e){}
   document.body.classList.add('app-mode');
   document.getElementById('hero').style.display='none';
@@ -7164,6 +7165,7 @@ function maliyetSayacGuncelle(){
   try{
     var qs=new URLSearchParams(window.location.search);
     const trialRequested = qs.get('trial') === '1';
+    if(qs.get('panel')==='api'){window.addEventListener('load',function(){setTimeout(function(){if(currentUser){goApp();}else{openAuth('giris');}},250);});}
     const registrationRequested = window.location.hash === '#auth-form-kayit';
     if(trialRequested || registrationRequested){
       window.addEventListener('load',function(){
