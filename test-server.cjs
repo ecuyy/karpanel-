@@ -3,9 +3,10 @@ function memory(){
  const stores={};const match=(r,q)=>Object.entries(q).every(([k,v])=>k==='$or'?v.some(x=>match(r,x)):k==='_id'?String(r[k])===String(v):v&&typeof v==='object'&&!(v instanceof Date)?Object.entries(v).every(([op,n])=>op==='$type'?typeof r[k]===n:op==='$exists'?(r[k]!==undefined)===n:op==='$ne'?r[k]!==n:op==='$gt'?r[k]>n:op==='$lt'?r[k]<n:op==='$lte'?r[k]<=n:false):r[k]===v);
  return {stores,collection(name){const rows=stores[name]||(stores[name]=[]);const apply=(r,u,fresh)=>{if(fresh)Object.assign(r,u.$setOnInsert);Object.assign(r,u.$set||{});for(const k of Object.keys(u.$unset||{}))delete r[k];for(const [k,n]of Object.entries(u.$inc||{}))r[k]=(r[k]||0)+n;};return {
   async createIndex(){},
+  async findOneAndDelete(q){const i=rows.findIndex(r=>match(r,q));return i<0?null:rows.splice(i,1)[0];},
   async deleteOne(q){const i=rows.findIndex(r=>match(r,q));if(i>=0)rows.splice(i,1);return{};},
   async deleteMany(q){let count=0;for(let i=rows.length-1;i>=0;i--)if(match(rows[i],q)){rows.splice(i,1);count++;}return{deletedCount:count};},
-  async insertOne(r){const d={_id:'user-'+rows.length,...r};rows.push(d);return {insertedId:d._id};},
+  async insertOne(r){const d={_id:(rows.length+1).toString(16).padStart(24,'0'),...r};rows.push(d);return {insertedId:d._id};},
   async findOne(q){return rows.find(r=>match(r,q))||null;},
   async updateOne(q,u,opt={}){let r=rows.find(x=>match(x,q));const fresh=!r;if(!r){if(!opt.upsert)return {};r={_id:(rows.length+1).toString(16).padStart(24,'0'),...q};rows.push(r);}apply(r,u,fresh);return{};},
   async findOneAndUpdate(q,u){const r=rows.find(x=>match(x,q));if(!r)return null;apply(r,u,false);return {...r};},
@@ -13,9 +14,9 @@ function memory(){
  };}};
 }
 function res(){return {headers:{},setHeader(k,v){this.headers[k]=v;},writeHead(status,headers){this.status=status;Object.assign(this.headers,headers);},end(body){this.body=body;this.done?.();}};}
-async function app(sharedDb){
+async function app(sharedDb,fetchImpl){
  const db=sharedDb||memory(),notices=[];let handler;let payment={status:'success',paymentStatus:'SUCCESS',paymentId:'p-1',price:'1500.00',paidPrice:'1500.00',currency:'TRY',basketId:'test-basket'};let initialization;
- const context={__dirname,console:{log(){},error(){}},Buffer,URL,URLSearchParams,fetch:()=>{throw Error('No external mail in tests');},process:{env:{MONGO_URI:'test',ADMIN_SIFRE:'test-admin',IYZICO_API_KEY:'test',IYZICO_SECRET:'test'}},setTimeout,clearTimeout,setInterval:()=>({unref(){}}),require(name){
+ const context={__dirname,console:{log(){},error(){}},Buffer,URL,URLSearchParams,fetch:fetchImpl||(()=>{throw Error('No external mail in tests');}),process:{env:{MONGO_URI:'test',ADMIN_SIFRE:'test-admin',IYZICO_API_KEY:'test',IYZICO_SECRET:'test'}},setTimeout,clearTimeout,setInterval:()=>({unref(){}}),require(name){
   if(name==='http')return {createServer(h){handler=h;return {listen(){}};}};
   if(name==='mongodb')return {ObjectId:class {constructor(v){this.v=v;}toString(){return this.v;}static isValid(v){return /^[a-f0-9]{24}$/.test(v);}},MongoClient:{connect:async()=>({db:()=>db})}};
   if(name==='iyzipay')return function(){this.checkoutForm={retrieve(_p,cb){cb(null,payment);}};this.checkoutFormInitialize={create(p,cb){initialization=p;payment.basketId=p.basketId;cb(null,{status:'success',token:'test-checkout-token',checkoutFormContent:'<div>Test payment form</div>'});}};};

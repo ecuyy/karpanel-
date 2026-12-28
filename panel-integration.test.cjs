@@ -1,0 +1,64 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm');
+const {app}=require('./test-server.cjs');
+const {UPSTREAM}=require('./customer-panel');
+const user={ad:'Example Test',email:'member@example.invalid',sifre:'sample-password',termsVersion:'2026-12-28'};
+const headers=r=>({cookie:r.headers['Set-Cookie'].split(';')[0],host:'komisyonhesap.com',origin:'https://komisyonhesap.com','content-type':'application/json'});
+test('first registration, verified payment, private bridge, page refresh, logout and paid sign-in',async()=>{
+ let calls=0,exchanges=0;
+ const a=await app(undefined,async(url,init)=>{
+  calls++;
+  if(url===UPSTREAM+'/_api/memberBridge'){
+   const resp=await a.request('/api/customer-panel/exchange',init.body,{'content-type':'application/json'});
+   assert.equal(resp.status,200);assert.match(JSON.parse(resp.body).subject,/^[a-f0-9]{24}$/);
+   assert.equal(JSON.parse(resp.body).active,true);assert(!resp.body.includes(user.email));
+   const replay=await a.request('/api/customer-panel/exchange',init.body,{'content-type':'application/json'});
+   assert.equal(replay.status,401);exchanges++;
+   return new Response('{}',{headers:{'set-cookie':'kh_customer_session=test-'+exchanges+'; HttpOnly; Secure'}});
+  }
+  assert.equal(init.headers.Cookie,'kh_customer_session=test-'+exchanges);
+  if(url===UPSTREAM+'/_api/connection')return Response.json({connected:false});
+  assert.equal(url,UPSTREAM+'/panel');return new Response('<main>Panel</main>',{headers:{'content-type':'text/html'}});
+ });
+ const registration=await a.request('/api/kayit',{...user,premium:true,panelAccess:true,trialAktif:true});
+ const h=headers(registration);
+ assert.equal(JSON.parse(registration.body).user.panelAccess,false);
+ assert.equal((await a.request('/panel?odeme=basarili',undefined,h)).headers.Location,'/odeme');
+ for(const path of ['/_api/connection','/_api/panel','/_api/banks'])assert.equal((await a.request(path,{premium:true},h)).status,403);
+ assert.equal((await a.request('/_api/connection',undefined,h)).status,403);assert.equal(calls,0);
+ assert.equal((await a.request('/odeme?devam=1',undefined,h)).headers.Location,'/odeme');
+ assert.equal((await a.request('/api/member/odeme-onay',{version:user.termsVersion},h)).status,200);
+ const order=await a.request('/odeme?devam=1',undefined,h);
+ assert.equal(order.status,200);assert.match(order.body,/iyzipay-checkout-form/);
+ assert.equal((await a.request('/api/odeme-token',{},h)).status,200);assert.equal(calls,0);
+ assert.equal((await a.request('/_api/connection',undefined,h)).status,403);
+ const cb=await a.request('/api/odeme-callback','token=test-checkout-token');
+ assert.match(cb.body,/odeme=basarili/);
+ assert.equal(JSON.parse((await a.request('/api/member/oturum',undefined,h)).body).user.panelAccess,true);
+ for(const path of ['/panel','/panel/','/panel?ekran=gelir-gider']){
+  const r=await a.request(path,undefined,h);assert.equal(r.status,200);assert.match(String(r.body),/Panel/);assert.match(r.headers['Content-Security-Policy'],/connect-src 'self'/);assert(!r.headers['Set-Cookie']);assert.match(r.headers['Cache-Control'],/no-store/);
+ }
+ assert.equal((await a.request('/_api/connection',undefined,h)).status,200);assert.equal(exchanges,1);
+ assert.equal((await a.request('/api/member/cikis',{},h)).status,200);
+ assert.equal((await a.request('/_api/connection',undefined,h)).status,401);
+ const signin=await a.request('/api/giris',{email:user.email,sifre:user.sifre});
+ assert.equal(JSON.parse(signin.body).user.panelAccess,true);const again=headers(signin);
+ assert.equal((await a.request('/panel',undefined,again)).status,200);assert.equal(exchanges,2);
+ a.db.stores.users[0].premium=false;
+ assert.equal((await a.request('/panel',undefined,again)).headers.Location,'/odeme');
+ assert.equal((await a.request('/_api/connection',{action:'save'},again)).status,403);
+});
+test('public auth has no product spreadsheet, premium overrides or trial welcome and uses only server membership for routing',()=>{
+ const html=fs.readFileSync(__dirname+'/karpanel.html','utf8');
+ assert.doesNotMatch(html,/app-section|type="file"|xlsx|api\/urunler|trialAktif|kp_user|PREMIUM_EMAILS|kdGo\(|trial-welcome-overlay/i);
+ const targets=[],ctx={location:{replace:x=>targets.push(x)},notifyOtherTabs(){}};
+ vm.runInNewContext(html.slice(html.indexOf('function enterMember('),html.indexOf('async function logout(')),ctx);
+ ctx.enterMember({premium:true,trialAktif:true});ctx.enterMember({panelAccess:'true'});ctx.enterMember({panelAccess:true});
+ assert.deepEqual(targets,['/odeme','/odeme','/panel']);
+});
+test('anonymous brand and membership pages have working JavaScript and every published document is valid JSON',async()=>{
+ const home=fs.readFileSync(__dirname+'/karpanel.html','utf8');
+ for(const tag of home.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g))JSON.parse(tag[1]);
+ for(const source of [home,fs.readFileSync(__dirname+'/member-page.html','utf8')])for(const tag of source.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(tag[1]);
+});

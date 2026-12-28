@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'), vm = require('node:vm');
 const { app, memory } = require('./test-server.cjs');
 const security = require('./member-security');
-const account = (email = 'owner@example.invalid') => ({ ad: 'Test Account', email, sifre: 'test-password-123', termsVersion: '2026-11-18' });
+const account = (email = 'owner@example.invalid') => ({ ad: 'Test Account', email, sifre: 'test-password-123', termsVersion: '2026-12-28' });
 const cookieOf = response => ({ cookie: response.headers['Set-Cookie'].split(';')[0], host: 'komisyonhesap.com' });
 async function signup(a, email) { return a.request('/api/kayit', account(email)); }
 const parse = r => JSON.parse(r.body);
@@ -29,21 +29,22 @@ test('registration requires document acceptance and returns only a secure, serve
   assert.match(r.headers['Set-Cookie'], /HttpOnly; Secure; SameSite=Lax/);
   assert(!r.body.includes('passwordHash')); assert(!r.body.includes('test-password-123'));
   assert.equal(a.db.stores.users[0].sifre, undefined);
-  assert.equal(a.db.stores.users[0].termsVersion, '2026-11-18');
+  assert.equal(a.db.stores.users[0].termsVersion, '2026-12-28');
   assert.equal((await a.request('/api/member/oturum', undefined, cookieOf(r))).status, 200);
   assert.equal((await a.request('/api/giris', { email: account().email, sifre: { $ne: '' } })).status, 401);
 });
 test('anonymous, forged, cross-origin and cross-account product or invoice requests cannot access data', async () => {
   const a = await app(); const login = await signup(a), headers = cookieOf(login);
-  for (const route of ['/api/urunler/yukle?email=owner@example.invalid', '/api/member/oturum']) assert.equal((await a.request(route)).status, 401);
-  assert.equal((await a.request('/api/urunler/kaydet', { email: account().email, urunler: [] })).status, 401);
-  assert.equal((await a.request('/api/urunler/yukle', undefined, { cookie: '__Host-kh_member=' + 'a'.repeat(64) })).status, 401);
-  assert.equal((await a.request('/api/urunler/kaydet', { email: 'other@example.invalid', urunler: [] }, headers)).status, 403);
-  assert.equal((await a.request('/api/fatura/kaydet', { email: { $ne: '' }, fatura: {} }, headers)).status, 403);
-  assert.equal((await a.request('/api/urunler/yukle?email=other@example.invalid', undefined, headers)).status, 403);
-  assert.equal((await a.request('/api/urunler/kaydet', { urunler: [] }, { ...headers, origin: 'https://untrusted.invalid' })).status, 403);
-  assert.equal((await a.request('/api/urunler/kaydet', { urunler: [{ title: 'Own product' }] }, headers)).status, 200);
-  assert.equal(parse(await a.request('/api/urunler/yukle', undefined, headers)).urunler[0].title, 'Own product');
+  for(const cookie of ['', '__Host-kh_member='+'a'.repeat(64),headers.cookie]){
+    assert.equal((await a.request('/api/urunler/yukle',undefined,{cookie})).status,410);
+    assert.equal((await a.request('/api/urunler/kaydet',{urunler:[]},{cookie})).status,410);
+  }
+  assert.equal((await a.request('/api/member/oturum')).status,401);
+  assert.equal((await a.request('/api/member/oturum?email=other@example.invalid',undefined,headers)).status,403);
+  assert.equal((await a.request('/api/fatura/kaydet',{email:{$ne:''},fatura:{}},headers)).status,403);
+  assert.equal((await a.request('/api/fatura/kaydet',{fatura:{}},{...headers,origin:'https://untrusted.invalid'})).status,403);
+  assert.equal((await a.request('/api/fatura/kaydet',{fatura:{ad:'Test',premium:true}},headers)).status,200);
+  assert.deepEqual(a.db.stores.users[0].fatura.ad, 'Test');assert(!a.db.stores.users[0].premium);
 });
 test('member sessions survive restarts, expire, and are revoked at logout', async () => {
   const a = await app(), login = await signup(a), headers = cookieOf(login);
@@ -71,7 +72,7 @@ test('data requests are authenticated and admin deletion removes linked products
   assert.equal((await a.request('/api/member/veri-talebi', { tip: 'silme' })).status, 401);
   const request = await a.request('/api/member/veri-talebi', { tip: 'silme', aciklama: '<script>example</script>' }, headers);
   assert.equal(request.status, 200); assert.equal(a.db.stores.privacyRequests[0].email, account().email);
-  await a.request('/api/urunler/kaydet', { urunler: [{ title: 'Owned data' }] }, headers);
+  await a.db.collection('urunler').insertOne({email:account().email,urunler:[{title:'Owned data'}]});
   const admin = await a.request('/api/admin/giris', { sifre: 'test-admin' }), adminHeaders = cookieOf(admin);
   const list = await a.request('/admin/veri-talepleri', undefined, adminHeaders);
   assert.equal(list.status, 200); assert(!list.body.includes('<script>example</script>')); assert(list.body.includes('&lt;script&gt;'));
@@ -82,7 +83,7 @@ test('payment is bound to its authenticated owner, legal acceptance, amount and 
   const a = await app(), login = await signup(a), headers = cookieOf(login);
   assert.equal((await a.request('/api/odeme-token', {}, headers)).status, 400);
   assert.equal((await a.request('/api/member/odeme-onay', { version: 'old' }, headers)).status, 400);
-  assert.equal((await a.request('/api/member/odeme-onay', { version: '2026-11-18' }, headers)).status, 200);
+  assert.equal((await a.request('/api/member/odeme-onay', { version: '2026-12-28' }, headers)).status, 200);
   assert.equal((await a.request('/api/odeme-token', {}, headers)).status, 200);
   assert.equal(a.db.stores.pendingPayments[0].email, account().email);
   const paid = await a.request('/api/odeme-callback?email=other@example.invalid', 'token=test-checkout-token');
@@ -95,7 +96,7 @@ test('payment is bound to its authenticated owner, legal acceptance, amount and 
 });
 test('a successful-looking payment with the wrong amount cannot activate premium', async () => {
   const a = await app(), login = await signup(a), headers = cookieOf(login);
-  await a.request('/api/member/odeme-onay', { version: '2026-11-18' }, headers);
+  await a.request('/api/member/odeme-onay', { version: '2026-12-28' }, headers);
   await a.request('/api/odeme-token', {}, headers); a.setPayment({ paidPrice: '1.00' });
   await a.request('/api/odeme-callback', 'token=test-checkout-token');
   assert.equal(a.db.stores.users[0].premium, false);
@@ -103,7 +104,7 @@ test('a successful-looking payment with the wrong amount cannot activate premium
 test('all legal pages and consent code are public, while signup and payment record their versions', async () => {
   const a = await app();
   for (const slug of ['kvkk', 'gizlilik', 'kullanim', 'cerez', 'mesafeli', 'onbilgi', 'teslimat', 'sirket']) {
-    const r = await a.request('/yasal/' + slug); assert.equal(r.status, 200); assert.match(r.body, /18 Kasım 2026/); assert.match(r.body, /privacy.js/);
+    const r = await a.request('/yasal/' + slug); assert.equal(r.status, 200); assert.match(r.body, /28 Aralık 2026/); assert.match(r.body, /privacy.js/);
   }
   assert.equal((await a.request('/privacy.js')).status, 200);
   assert((await a.request('/legal-content.js')).body.includes('KH_POLICY_CONTENT'));
@@ -128,7 +129,7 @@ test('password reset tokens expire, are single-use, and never remain as plaintex
 
 test('verified installment payments retain the agreed basket price and actual charged total', async () => {
   const a = await app(), login = await signup(a), headers = cookieOf(login);
-  await a.request('/api/member/odeme-onay', { version: '2026-11-18' }, headers);
+  await a.request('/api/member/odeme-onay', { version: '2026-12-28' }, headers);
   await a.request('/api/odeme-token', {}, headers); a.setPayment({ price: '1500.00', paidPrice: '1600.00', installment: 3 });
   await a.request('/api/odeme-callback', 'token=test-checkout-token');
   assert.equal(a.db.stores.users[0].premium, true); assert.equal(a.db.stores.paymentReceipts[0].total, 1500); assert.equal(a.db.stores.paymentReceipts[0].paidTotal, 1600);

@@ -6,11 +6,11 @@ const route = '/api/member/satin-alma-olcumu';
 const parse = r => JSON.parse(r.body);
 async function account() {
   const a = await app();
-  const r = await a.request('/api/kayit', { ad: 'Measurement Test', email: 'owner@example.invalid', sifre: 'test-password-123', termsVersion: '2026-11-18' });
+  const r = await a.request('/api/kayit', { ad: 'Measurement Test', email: 'owner@example.invalid', sifre: 'test-password-123', termsVersion: '2026-12-28' });
   return { a, headers: { cookie: r.headers['Set-Cookie'].split(';')[0], host: 'komisyonhesap.com' } };
 }
 async function pay(a, headers) {
-  await a.request('/api/member/odeme-onay', { version: '2026-11-18' }, headers);
+  await a.request('/api/member/odeme-onay', { version: '2026-12-28' }, headers);
   await a.request('/api/odeme-token', {}, headers);
   a.setPayment({ paidPrice: '1600.00', installment: 3 });
   await a.request('/api/odeme-callback', 'token=test-checkout-token');
@@ -44,7 +44,7 @@ test('stale, future, invalid or unpaid receipts cannot create conversions', asyn
   }
 });
 const html = fs.readFileSync(__dirname + '/karpanel.html', 'utf8');
-const purchaseCode = html.slice(html.indexOf('function trackPurchaseConversion('), html.indexOf('// ── NAVIGATION'));
+const purchaseCode = html.slice(html.indexOf('function trackPurchaseConversion('), html.indexOf('function openAuth('));
 function frontend(fetch) {
   const events = [], context = { PROXY: '', fetch, gtag: (...args) => events.push(args), trialEntryPoint: () => 'calculator_result' };
   vm.createContext(context); vm.runInContext(purchaseCode, context); return { context, events };
@@ -67,11 +67,13 @@ test('unverified, malformed and failed receipt responses never emit purchases or
     const f = frontend(fetch); await f.context.trackPurchaseConversion(); assert.equal(f.events.length, 0);
   }
 });
-test('checkout starts only for authenticated members when the checkout flow opens', async () => {
-  const code = html.slice(html.indexOf('async function odemeYap('), html.indexOf('async function odemeOnayla('));
-  const events = [], opened = [], context = { currentUser: null, openAuth: type => opened.push(type), document: { getElementById: () => ({ classList: { add: name => opened.push(name) } }) }, gtag: (...args) => events.push(args), trialEntryPoint: () => 'excel_template' };
-  vm.createContext(context); vm.runInContext(code, context);
-  await context.odemeYap(); assert.equal(events.length, 0); assert.deepEqual(opened, ['giris']);
-  context.currentUser = { premium: false }; await context.odemeYap();
-  assert.equal(events[0][1], 'begin_checkout'); assert.equal(events[0][2].entry_point, 'excel_template'); assert.equal(events[0][2].value, 1250);
+test('checkout event only follows signed-in legal consent and ignores unknown source values',async()=>{
+ const page=fs.readFileSync(__dirname+'/member-page.html','utf8');
+ const code=page.slice(page.indexOf('function trackCheckout'),page.indexOf("form('password'"));
+ const events=[],ctx={form:(_,fn)=>ctx.submit=fn,sessionStorage:{getItem:()=>ctx.source},gtag:(...args)=>events.push(args),location:{assign(){}},api:async()=>{if(!ctx.ok)throw Error('registration')}};
+ vm.runInNewContext(code,ctx);
+ await ctx.submit({});await assert.rejects(ctx.submit({accepted:'on'}));assert.equal(events.length,0);
+ ctx.ok=true;ctx.source='calculator_result';await ctx.submit({accepted:'on'});
+ assert.equal(events[0][1],'begin_checkout');assert.equal(events[0][2].entry_point,'calculator_result');assert.equal(events[0][2].value,1250);
+ ctx.source='email@example.invalid';await ctx.submit({accepted:'on'});assert.equal(events[1][2].entry_point,'site');
 });

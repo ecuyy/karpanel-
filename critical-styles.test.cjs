@@ -9,6 +9,6 @@ test('critical CSS preserves public styles, media queries, dialogs and functiona
  assert(!result.includes('padding:99px'));assert(!result.includes('#private-panel'));assert(!result.includes('@supports'));
  assert.match(result,/\.hero,\.panel-only\{line-height:1.2\}/);
 });
-test('missing public boundaries reject extraction so delivery can retain the full stylesheet',()=>{
- assert.throws(()=>criticalStyles('<body>plain</body>','body{color:red}'),/boundaries/);
+test('standalone public documents work without a hidden dashboard',()=>{
+ assert.equal(criticalStyles('<body>plain</body>','body{color:red}.hidden-panel{opacity:0}'),'body{color:red}');
 });

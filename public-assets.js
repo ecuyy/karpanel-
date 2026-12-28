@@ -30,16 +30,13 @@ function createPublicAssets(root) {
   }
   let html = fs.readFileSync(path.join(root, 'karpanel.html'), 'utf8');
   const preloadHeaders = [];
-  // First-time visitors paint the public page without downloading panel CSS.
-  // Keep the full stylesheet byte-for-byte in an immutable asset. Returning
-  // members wait for it before rendering; guests fetch it without blocking.
+  // The member dashboard has its own assets and never runs inside this document.
   html = html.replace(/<style>([\s\S]*?)<\/style>/g, (tag,css) => {
     try {
       const critical = criticalStyles(html,css);
       const href = add(css,'css','text/css; charset=utf-8');
       return '<style data-kh-critical>'+critical+'</style>'
         +'<link id="kh-full-styles" rel="stylesheet" href="'+href+'" media="print" fetchpriority="low" onload="this.media=\'all\'">'
-        +'<script>(function(){try{if(localStorage.getItem(\'kp_user\')||sessionStorage.getItem(\'kp_user\')){var s=document.getElementById(\'kh-full-styles\');s.media=\'all\';s.setAttribute(\'fetchpriority\',\'high\');}}catch(e){}})();</script>'
         +'<noscript><link rel="stylesheet" href="'+href+'"></noscript>';
     } catch (e) {
       console.error('Critical style fallback:',e.message);

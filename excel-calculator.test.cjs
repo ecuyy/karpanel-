@@ -3,11 +3,19 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const page = fs.readFileSync(__dirname + '/trendyol-komisyon-hesaplama.html', 'utf8');
-const app = fs.readFileSync(__dirname + '/karpanel.html', 'utf8');
-function formula(html) {
-  return html.match(/function calcKar\(p\)\{[\s\S]*?\n\}/)[0];
+// Independent regression reference for the public single-product tool.
+function reference(p){
+  const s=p.salePrice||0, a=p.alis||0, k=p.kargo||0, ko=p.commissionRate||0;
+  const kf=1.2, komisyon=s*(ko/100), komH=komisyon/kf;
+  const hizmet=13.19, stopaj=(s/kf)*0.01;
+  const kdvS=s-s/kf, kdvA=a-a/kf, kdvK=k-k/kf;
+  const kdvKom=komisyon-komisyon/kf, kdvHiz=hizmet-hizmet/kf;
+  const odKdv=Math.max(0,kdvS-kdvA-kdvK-kdvKom-kdvHiz);
+  const net=s-komisyon-a-k-hizmet-stopaj-odKdv;
+  const marj=s>0?(net/s*100):null;
+  const ygd=a>0?(net/a*100):null;
+  return{komisyon,komH,hizmet,stopaj,kdvS,kdvA,kdvK,kdvKom,kdvHiz,odKdv,net,marj,ygd,hasAlis:a>0};
 }
-const reference = vm.runInNewContext('(' + formula(app) + ')');
 function setup(search = '') {
   const nodes = {};
   for (const match of page.matchAll(/\bid="([^"]+)"/g)) {
@@ -26,8 +34,8 @@ function setup(search = '') {
   return { context, nodes, fill };
 }
 const money = value => new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(value);
-test('public calculator uses the exact Excel product formula without modifying the app', () => {
-  assert.equal(formula(page), formula(app));
+test('public calculator retains the original single-product formula', () => {
+
   const { context } = setup();
   for (const salePrice of [0.01, 299.9, 1000, 1234.56])
     for (const alis of [1, 150.25, 1500])

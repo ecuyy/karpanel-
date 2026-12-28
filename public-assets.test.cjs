@@ -18,7 +18,7 @@ test('styles, executable scripts and images preserve their exact content', () =>
   const cssURL=html.match(/id="kh-full-styles"[^>]+href="([^"]+)"/)[1];
   assert.equal(request(cssURL).body.toString(),css);
   const critical=html.match(/<style data-kh-critical>([\s\S]*?)<\/style>/)[1];
-  assert(critical.length<css.length*0.5);
+  assert(critical.length<=css.length);assert(!critical.includes("#app-section"));
   const scripts = [...original.matchAll(/<script>([\s\S]*?)<\/script>/g)].filter(m => m.index > original.indexOf('<body')).map(m => m[1]);
   const urls = [...html.matchAll(/<script defer src="([^\"]+)"><\/script>/g)].map(m => m[1]).filter(url => url.startsWith('/assets/'));
   assert.equal(urls.length, scripts.length);
@@ -66,7 +66,7 @@ test('canonical redirects retain trial and example parameters for GET and HEAD',
   assert.equal(exampleAlias.body.length, 0);
   assert.equal(request('/index.html', {}, 'POST').handled, false);
 });
-test('the public page paints before panel CSS and returning members load the complete stylesheet', () => {
+test('the public page has no embedded panel or browser-controlled membership state', () => {
   assert.match(html, /id="kh-full-styles"[^>]+media="print"[^>]+onload="this.media='all'"/);
   assert.match(html, /<noscript><link rel="stylesheet" href="\/assets\//);
   assert.match(home.headers.Link, /as=image; fetchpriority=high/);
@@ -75,12 +75,7 @@ test('the public page paints before panel CSS and returning members load the com
   assert.equal(request('/', {}, 'HEAD').headers.Link, home.headers.Link);
   const scriptURL = html.match(/<script defer src="(\/assets\/[^\"]+)"/)[1];
   assert.equal(request(scriptURL).headers.Link, undefined);
-  const bootstrap=html.match(/<script>(\(function\(\)\{try\{if\(localStorage[\s\S]*?)<\/script>/)[1];
-  for(const member of [false,true]){
-    const style={media:'print',setAttribute(){}};
-    vm.runInNewContext(bootstrap,{localStorage:{getItem:()=>member?'existing-user':null},sessionStorage:{getItem:()=>null},document:{getElementById:()=>style}});
-    assert.equal(style.media,member?'all':'print');
-  }
+  assert.doesNotMatch(html,/kp_user|app-section|id="trial-welcome-overlay"/);
 });
 test('previously cached pages can still load the old stylesheet and logo after deployment', () => {
   for (const pathname of ['/assets/kh-34814eb935daf02eba7f.css', '/assets/kh-2f53188b97306773f485.png']) {

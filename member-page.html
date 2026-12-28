@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<script src="/privacy.js"></script>
+<title>Üyelik ve ödeme | KomisyonHesap</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:#162b42;font:15px/1.55 Inter,system-ui,sans-serif}
+header{background:white;border-bottom:1px solid #e1e7ef}
+header>div,main{width:min(100% - 36px,960px);margin:auto}
+header>div,.row,.price{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header>div{min-height:72px;padding:12px 0}.brand{font-size:21px;font-weight:800;letter-spacing:-1px;color:#14110e;text-decoration:none}.brand b{color:#db6108}
+main{padding:42px 0 70px}main>p{margin:0 0 26px}p{margin:8px 0 16px;color:#50647c}h1,h2{margin:0;line-height:1.2;letter-spacing:-.04em}h1{font-size:clamp(25px,5vw,36px);margin-bottom:8px}h2{font-size:21px}
+.grid{display:grid;grid-template-columns:1fr 1.1fr;gap:22px;align-items:start}.card{padding:clamp(19px,3vw,30px);background:white;border-radius:18px;border:1px solid #dfe6ef;box-shadow:0 6px 24px #17314b05;min-width:0}.plan{color:white;background:#162c44;border-color:#162c44}.plan p,.plan small{color:#d1e0eb}
+.badge{font-size:11px;text-transform:uppercase;font-weight:700;letter-spacing:.1em;color:#ffb67d;display:block;margin-bottom:12px}
+.price{align-items:baseline;justify-content:flex-start;margin:18px 0 0}.price strong{font-size:39px;letter-spacing:-.06em}.price span{font-size:14px}
+ul{padding:14px 0 0;list-style:none;border-top:1px solid #ffffff36;margin:20px 0}li{padding:6px 0}li:before{content:"✓";color:#6ee3ba;margin-right:12px;font-weight:bold}
+a{color:#096c66;text-underline-offset:3px}small{font-size:13px}button,.button{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid #cfd9e6;color:#243e58;background:#fff;border-radius:11px;min-height:42px;font:inherit;font-weight:600;padding:9px 16px;text-decoration:none}
+.primary{background:#08766a;color:white;border:none;width:100%;min-height:50px}.primary:hover{background:#076457}.plan .primary{background:#ff9e52;color:#241b15}button:disabled{opacity:.6;cursor:wait}
+input,textarea,select{width:100%;border:1px solid #b9c9d9;border-radius:9px;padding:10px 12px;font:inherit;font-size:16px;color:#18324c;background:#fff}
+label{display:grid;gap:5px;font-size:14px;font-weight:550}form{display:grid;gap:14px;margin-top:18px}
+.accept{display:flex;align-items:flex-start;gap:10px;font-weight:400;cursor:pointer}.accept input{flex:none;accent-color:#08766a;margin:2px 0 0;width:20px;height:20px}
+.links{font-size:13px;display:flex;flex-wrap:wrap;gap:7px 14px}.links a{display:inline-block}
+.note{background:#eef6f6;color:#0c6059;border-radius:10px;padding:13px;font-size:14px;margin-bottom:14px}
+details{border-top:1px solid #e1e7ee;margin-top:16px;padding-top:13px}summary{font-weight:600;cursor:pointer}#identity{overflow-wrap:anywhere}
+[hidden]{display:none!important}output{display:block;color:#8e391e;font-size:14px;overflow-wrap:anywhere}output:empty{display:none}
+#settings{margin-top:22px}.kicker{color:#08766a;font-size:13px;font-weight:bold;margin:0 0 6px}.light{color:#526782;font-size:14px}
+@media(max-width:720px){.grid{grid-template-columns:1fr;gap:14px}main{padding:26px 0}.plan{padding:20px}.price{margin:8px 0}.price strong{font-size:30px}ul{margin:10px 0;padding-top:8px}li{padding:3px 0}.brand{font-size:19px}header button{font-size:13px}}
+</style>
+</head>
+<body>
+<header><div><a class="brand" href="/">komisyon<b>hesap</b></a><button id="logout" type="button">Çıkış yap</button></div></header>
+<main>
+<p class="kicker">Hesabım</p><h1 id="headline">Üyelik kontrol ediliyor…</h1>
+<p id="identity"></p>
+<div class="grid" hidden id="content">
+<section class="card plan">
+<span class="badge">KomisyonHesap Premium</span>
+<h2>Trendyol analizi ve ön muhasebe</h2>
+<div class="price"><strong>1.500 TL</strong><span>/ 365 gün</span></div>
+<small>KDV dahil tek ödeme. Otomatik yenileme yok.</small>
+<ul><li>Trendyol API ile otomatik ürün aktarımı</li><li>Ürün ve sipariş bazında kâr ve zarar</li><li>Komisyon, kargo, KDV farkı ve stopaj</li><li>İadeler, ödemeler ve ön muhasebe</li></ul>
+<a href="/panel" class="button primary" id="resume" hidden>Panelime dön →</a>
+</section>
+<section class="card" id="summary">
+<h2 id="label">Üyelik ödemesi</h2>
+<p class="note" id="state"></p>
+<form id="checkout" hidden>
+<div class="links"><a href="/yasal/onbilgi" target="_blank" rel="noopener">Ön bilgilendirme formu</a><a href="/yasal/mesafeli" target="_blank" rel="noopener">Dijital hizmet satış sözleşmesi</a><a href="/yasal/teslimat" target="_blank" rel="noopener">İade politikası</a></div>
+<label class="accept"><input name="accepted" required type="checkbox"><span>Ön bilgilendirme formunu ve satış sözleşmesini okudum, kabul ediyorum.</span></label>
+<button type="submit" class="primary">Ödemeye geç · 1.500 TL</button>
+<small class="light">Kart bilgilerinizi bir sonraki adımda iyzico üzerinden girebilirsiniz.</small><output></output>
+</form>
+<p><a href="mailto:info@komisyonhesap.com">Destek al</a></p>
+</section>
+</div>
+<section class="card" id="settings" hidden>
+<h2>Hesap ayarları</h2>
+<details id="invoice"><summary>Fatura bilgileri</summary>
+<form id="billing">
+<label>Ad soyad veya fatura unvanı<input name="ad" required maxlength="180"></label>
+<label>T.C. kimlik numarası (bireysel)<input name="tc" inputmode="numeric" pattern="[0-9]{11}" maxlength="11"></label>
+<label>Vergi numarası (kurumsal)<input name="vkn" inputmode="numeric" pattern="[0-9]{10}" maxlength="10"></label>
+<label>Vergi dairesi<input name="vd" maxlength="120"></label>
+<label>Telefon<input name="tel" type="tel" maxlength="24"></label>
+<label>İl<input name="il" maxlength="90"></label><label>İlçe<input name="ilce" maxlength="90"></label>
+<label>Adres<textarea name="adres" maxlength="500"></textarea></label>
+<label>Fatura e-postası<input name="email" type="email" maxlength="240"></label>
+<button>Fatura bilgilerini kaydet</button><output></output></form>
+</details>
+<details><summary>Şifremi değiştir</summary><form id="password">
+<label>Mevcut şifre<input type="password" autocomplete="current-password" name="eskiSifre" required></label>
+<label>Yeni şifre<input type="password" autocomplete="new-password" name="yeniSifre" minlength="8" required></label>
+<button>Şifreyi güncelle</button><output></output></form></details>
+<details><summary>Kişisel veri başvurusu</summary><form id="privacy">
+<label>Talep türü<select name="tip"><option value="erisim">Verilerime erişim</option><option value="duzeltme">Düzeltme</option><option value="silme">Silme talebi</option></select></label>
+<label>Açıklama<textarea maxlength="3000" name="aciklama"></textarea></label>
+<button>Başvuruyu ilet</button><output></output></form></details>
+</section>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const signIn=()=>location.replace('/?panel=api');
+async function api(path,body){
+ const res=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
+ if(res.status===401&&path!=='/api/sifre-degistir'){signIn();throw Error('Yeniden giriş yapın.')}
+ const json=await res.json();
+ if(!res.ok)throw Error(json.error||'İşlem tamamlanamadı.');
+ return json;
+}
+function form(id,action){
+ const el=$(id);
+ el.addEventListener('submit',async e=>{
+  e.preventDefault();
+  const output=el.querySelector('output'),button=el.querySelector('button');
+  if(button.disabled)return;
+  button.disabled=true;output.textContent='';
+  try{output.textContent=await action(Object.fromEntries(new FormData(el)))}
+  catch(err){output.textContent=err.message||'Lütfen tekrar deneyin.'}
+  finally{button.disabled=false}
+ });
+}
+function trackCheckout(){
+ try{
+  if(typeof gtag!=='function')return;
+  const source=sessionStorage.getItem('kh_trial_entry');
+  const entry_point=['calculator_result','advantage_guide','advantage_example','excel_template','blog_guide'].includes(source)?source:'site';
+  gtag('event','begin_checkout',{entry_point,currency:'TRY',value:1250,items:[{item_id:'premium_yearly',item_name:'Premium yıllık üyelik',price:1250,quantity:1}]});
+ }catch{}
+}
+form('checkout',async data=>{
+ if(data.accepted!=='on')return 'Devam etmek için belgeleri inceleyip onaylayın.';
+ await api('/api/member/odeme-onay',{version:'2026-12-28'});
+ trackCheckout();
+ location.assign('/odeme?devam=1');
+ return 'Ödeme ekranına yönlendiriliyorsunuz…';
+});
+form('password',async data=>{await api('/api/sifre-degistir',data);$('password').reset();return 'Şifreniz değiştirildi.'});
+form('billing',async data=>{await api('/api/fatura/kaydet',{fatura:data});return 'Fatura bilgileriniz kaydedildi.'});
+form('privacy',async data=>{const r=await api('/api/member/veri-talebi',data);return 'Başvurunuz alındı. Takip numarası '+r.ticket});
+$('logout').onclick=async()=>{
+ try{await api('/api/member/cikis',{});try{localStorage.setItem('kh-exit',String(Date.now()))}catch{}location.replace('/')}
+ catch{$('identity').textContent='Çıkış yapılamadı. Tekrar deneyin.'}
+};
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+window.addEventListener('storage',e=>{if(['kh-login','kh-exit'].includes(e.key))location.reload()});
+(async()=>{
+ try{
+  const {user}=await api('/api/member/oturum');
+  const paid=user.panelAccess===true;
+  $('identity').textContent=user.ad+' · '+user.email;
+  $('headline').textContent=paid?'Premium üyeliğin aktif':'Üyelik ve ödeme';
+  $('label').textContent=paid?'Üyelik bilgileri':'Sipariş özeti';
+  const end=user.uyelikBitis?new Date(user.uyelikBitis).toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'}):'';
+  $('state').textContent=paid?'Panel erişimin '+end+' tarihine kadar geçerli.':(end?'Üyeliğin sona erdi. ':'')+'Ödemen doğrulandıktan sonra Trendyol mağazanı bağlayabilirsin.';
+  if(!paid&&location.search.includes('durum=basarisiz'))$('state').textContent='Ödemen tamamlanamadı. Tekrar deneyebilir veya destek alabilirsin.';
+  $('checkout').hidden=paid;$('resume').hidden=!paid;
+  for(const [k,v] of Object.entries(user.fatura||{})){
+   const el=$('billing').elements.namedItem(k);
+   if(el&&typeof v==='string')el.value=v;
+  }
+  $('content').hidden=$('settings').hidden=false;
+ }catch{$('headline').textContent='Üyelik bilgileri alınamadı.';$('identity').textContent='Sayfayı yenileyip tekrar deneyin.'}
+})();
+</script></body></html>

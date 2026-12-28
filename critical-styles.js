@@ -7,9 +7,9 @@ const selectorParser = require('postcss-selector-parser');
 // global declarations and animations. Application styles load independently.
 function criticalStyles(html, css) {
   const start = html.indexOf('<!-- APP BÖLÜMÜ -->');
-  const end = html.indexOf('<!-- İLETİŞİM -->', start);
-  if (start < 0 || end < start) throw new Error('Public/application boundaries missing');
-  const publicHTML = (html.slice(0, start) + html.slice(end))
+  const end = html.indexOf('<!-- İLETİŞİM -->',start);
+  if(start >= 0 && end < start)throw Error('Incomplete page boundaries');
+  const publicHTML = (start < 0 ? html : html.slice(0,start)+html.slice(end))
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
     .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '');
   const classes = new Set(['open','active','on','show','error','success','play','cycling']);

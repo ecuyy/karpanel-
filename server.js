@@ -4,7 +4,7 @@ const url = require('url');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { hashPassword, checkPassword, migrateLegacyPasswords, publicMember, createMemberSecurity } = require('./member-security');
+const { hashPassword, checkPassword, migrateLegacyPasswords, publicMember, paidPanelAccess, createMemberSecurity } = require('./member-security');
 const legal = require('./legal-content');
 const servePublicAssets = require('./public-assets').createPublicAssets(__dirname);
 const { MongoClient } = require('mongodb');
@@ -66,7 +66,7 @@ const EDITORIAL_POSTS = [
       'KomisyonHesap, oranı sizin yerinize tahmin etmek yerine panelinizde gördüğünüz gerçek oranla hesap yapmanızı sağlar. Böylece eski bir liste nedeniyle fiyatı düşük belirleme veya kârlı sandığınız üründe zarar etme riski azalır.',
       '## Kampanyaya girmeden önce yapılacak hızlı kontrol',
       'Kampanya indirimi uygulanmış yeni satış fiyatını hesaplamaya yazın. Ardından güncel komisyon oranını, ürün maliyetini, kargo ve hizmet bedelini ekleyin. Sonuçta kalan net kâr hedefinizin altındaysa indirimi azaltın, kampanyaya katılmayın veya ürünün satış fiyatını yeniden planlayın.',
-      'Çok sayıda ürününüz varsa ürünleri tek tek hesaplamak yerine KomisyonHesap ana uygulamasına Trendyol ürün Excel’inizi yükleyebilirsiniz. Böylece komisyon ve maliyet bilgilerini ürün bazında değerlendirip zarar eden ürünleri toplu olarak ayırabilirsiniz.',
+      'Çok sayıda ürününüz varsa ürünleri tek tek hesaplamak yerine Premium üyelikle Trendyol mağazanızı KomisyonHesap’a bağlayabilirsiniz. Böylece komisyon ve maliyet bilgilerini ürün bazında değerlendirip zarar eden ürünleri toplu olarak ayırabilirsiniz.',
       '## Sıkça sorulan sorular',
       '### Trendyol komisyon oranları bütün satıcılarda aynı mı?',
       'Hayır. Genel kategori tarifesinin yanında satıcı seviyesi, marka, özel satıcı grubu ve kampanya koşulları farklı oran oluşturabilir.',
@@ -125,7 +125,7 @@ const EDITORIAL_POSTS = [
       'Kargo faturası detayına ulaşmak için Trendyol’un resmî [Kargo Faturası Detayları](https://developers.trendyol.com/docs/kargo-faturas%C4%B1-detaylar%C4%B1) açıklamasından da yararlanabilirsiniz.',
       '## Hakediş mutabakatı için aylık kontrol listesi',
       'Her ödeme döneminde panelden brüt satış, iade, komisyon, kargo, hizmet bedeli, stopaj ve diğer düzeltmeleri dışa aktarın. Bankaya yatan tutarı PaymentOrder toplamıyla karşılaştırın. Ardından ürün maliyeti, reklam ve operasyon giderlerini ekleyerek gerçek net kârı hesaplayın.',
-      'Çok sayıda ürününüz varsa Trendyol ürün Excel’inizi KomisyonHesap ana uygulamasına yükleyebilir, ürün bazında komisyon ve maliyetleri toplu inceleyebilirsiniz. Zarar edenleri ayırmak için [Trendyol’da zarar eden ürünleri bulma rehberini](/trendyolda-zarar-eden-urun-nasil-bulunur), bütün giderlerden sonraki sonucu anlamak için [Trendyol net kâr hesaplama sayfasını](/trendyol-net-kar-hesaplama) kullanın.',
+      'Çok sayıda ürününüz varsa Premium üyelikle Trendyol mağazanızı bağlayabilir, ürün bazında komisyon ve maliyetleri toplu inceleyebilirsiniz. Zarar edenleri ayırmak için [Trendyol’da zarar eden ürünleri bulma rehberini](/trendyolda-zarar-eden-urun-nasil-bulunur), bütün giderlerden sonraki sonucu anlamak için [Trendyol net kâr hesaplama sayfasını](/trendyol-net-kar-hesaplama) kullanın.',
       '## Sıkça sorulan sorular',
       '### Trendyol hakediş nasıl hesaplanır?',
       'Satış tutarından komisyon, kargo, hizmet bedeli, stopaj, iade ve diğer kesintiler düşülür. Kesin sonuç için tahmini rakamlar değil, Satıcı Panelindeki gerçekleşen finans hareketleri kullanılmalıdır.',
@@ -199,6 +199,10 @@ const iyzipay = new Iyzipay({
 let db;
 let passwordMigrationComplete = false;
 const members = createMemberSecurity(() => db);
+const customerPanel = require('./customer-panel').createCustomerPanel({
+  getDb: () => db, members, fetchImpl: fetch, enabled: process.env.KH_API_PANEL_ENABLED !== 'false'
+});
+const membershipPage = fs.readFileSync(path.join(__dirname, 'member-page.html'), 'utf8');
 
 // MongoDB bağlantısı. SEO sayfaları ilk deploy isteğinde boş dönmesin diye
 // bağlantı sözünü saklıyor ve yalnızca veri gereken public rotalarda kısa süre bekliyoruz.
@@ -352,7 +356,7 @@ function advantageExample() {
     </li>`).join('')}</ul>
     <p>Bu örnekte komisyon düştüğü hâlde fiyat indirimi daha ağır basıyor. Süper Avantajlı seçenekte aynı toplam ürün kârına ulaşmak için yaklaşık <strong>%78 daha fazla adet</strong> satmanız gerekir.</p>
     <details><summary>Örneğin hesaplama varsayımları</summary><p>Tutarlar örnektir, güncel Trendyol tarifesi değildir. Hesapta %20 KDV varsayımı, 13,19 TL örnek hizmet bedeli ve %1 stopaj kesintisi kullanılmıştır. Reklam, iade ve paketleme giderleri örneğe dahil değildir. Kendi fiyat ve komisyonunuzu Satıcı Paneli’nden kontrol edin. Etiketin çalışma biçimi hakkında <a href="https://www.rekabet.gov.tr/Karar?kararId=9fe77862-b880-499e-9c37-a2969d6d0b98">Rekabet Kurumu kararının 227. paragrafına</a> bakabilirsiniz.</p></details>
-    <a class="adv-trial" href="/?trial=1&amp;from=advantage_example" onclick="if(typeof gtag==='function')gtag('event','advantage_trial_click')">Kendi Excel’imle 3 gün ücretsiz dene →</a>
+    <a class="adv-trial" href="/?kayit=1&amp;from=advantage_example" onclick="if(typeof gtag==='function')gtag('event','advantage_trial_click')">Premium hesap oluştur →</a>
   </section>
   <style>
   .adv-example{margin:24px 0 32px;padding:clamp(14px,4vw,25px);border:1px solid #e7d9cb;border-radius:16px;background:#fff;scroll-margin-top:95px}
@@ -435,7 +439,14 @@ const server = http.createServer(async (req, res) => {
   }
 
   const parsed = url.parse(req.url, true);
-  const privatePaths = ['/admin', '/api/', '/health', '/odeme', '/panel-giris', '/sifre-sifirla'];
+  if (parsed.pathname === '/panel' || parsed.pathname === '/panel/' || parsed.pathname.startsWith('/_api/') || parsed.pathname === '/api/customer-panel/exchange') {
+    if (!db && !await waitForDb()) { jsonResponse(res, 503, {error: 'Üyelik hizmeti hazırlanıyor. Lütfen tekrar deneyin.'}); return; }
+  }
+  if (await customerPanel(req, res, parsed.pathname)) return;
+  if (parsed.pathname.startsWith('/api/urunler/')) {
+    jsonResponse(res, 410, { error: 'Dosyadan ürün aktarımı kaldırıldı. Mağazanızı panelden bağlayın.' }); return;
+  }
+  const privatePaths = ['/uyelik', '/admin', '/api/', '/health', '/odeme', '/panel-giris', '/sifre-sifirla'];
   if (privatePaths.some(p => parsed.pathname === p || parsed.pathname.startsWith(p))) {
     res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
   }
@@ -455,23 +466,35 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(body ? 200 : 404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex, follow' });
     res.end(req.method === 'HEAD' ? undefined : body || 'Sayfa bulunamadı'); return;
   }
-  const memberPaths = ['/api/fatura/kaydet', '/api/odeme-token', '/api/sifre-degistir', '/api/urunler/kaydet', '/api/urunler/yukle', '/api/urunler/sil', '/api/member/oturum', '/api/member/satin-alma-olcumu', '/api/member/cikis', '/api/member/veri-talebi', '/api/member/odeme-onay', '/odeme'];
+  const memberPaths = ['/api/fatura/kaydet', '/api/odeme-token', '/api/sifre-degistir', '/uyelik', '/api/member/oturum', '/api/member/satin-alma-olcumu', '/api/member/cikis', '/api/member/veri-talebi', '/api/member/odeme-onay', '/odeme'];
   if (memberPaths.includes(parsed.pathname)) {
     res.setHeader('Cache-Control', 'no-store');
     if (req.method !== 'GET' && req.method !== 'HEAD' && !adminOriginGecerli(req)) { jsonResponse(res, 403, { error: 'İstek kaynağı doğrulanamadı' }); return; }
+    if (!db && !await waitForDb()) { jsonResponse(res,503,{error:'Hizmet hazırlanıyor.'});return; }
     req.member = await members.member(req);
     if (!req.member) {
-      if (parsed.pathname === '/odeme') { res.writeHead(302, { Location: '/?trial=1&from=payment_login' }); res.end(); }
+      if (['/uyelik','/odeme'].includes(parsed.pathname)) { res.writeHead(303, { Location: '/?panel=api' }); res.end(); }
       else jsonResponse(res, 401, { error: 'Güvenli oturum için yeniden giriş yapın' });
       return;
     }
     const suppliedEmail = parsed.query.email;
     if (suppliedEmail !== undefined && suppliedEmail !== req.member.email) { jsonResponse(res, 403, { error: 'Bu hesaba erişim yetkiniz yok' }); return; }
     parsed.query.email = req.member.email;
+    if (parsed.pathname === '/uyelik' || parsed.pathname === '/odeme') {
+      if (!['GET','HEAD'].includes(req.method)) { jsonResponse(res,405,{error:'Geçersiz işlem.'}); return; }
+      if (parsed.pathname === '/odeme' && paidPanelAccess(req.member)) {
+        res.writeHead(303,{Location:'/panel'});res.end();return;
+      }
+      if (parsed.pathname === '/uyelik' || parsed.query.devam !== '1') {
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','X-Frame-Options':'DENY'});
+        res.end(req.method==='HEAD'?undefined:membershipPage);return;
+      }
+    }
     if (parsed.pathname === '/odeme' || parsed.pathname === '/api/odeme-token') {
+      if (paidPanelAccess(req.member)) {jsonResponse(res,409,{error:'Üyeliğiniz zaten aktif.'});return;}
       const c = req.member.checkoutConsent;
-      if (!c || c.version !== legal.VERSION || new Date(c.acceptedAt).getTime() < Date.now() - 30 * 60000) {
-        if (parsed.pathname === '/odeme') { res.writeHead(302, { Location: '/?odeme=onaygerekli' }); res.end(); }
+      if (!c || c.version !== legal.VERSION || !(new Date(c.acceptedAt).getTime() >= Date.now() - 30 * 60000 && new Date(c.acceptedAt).getTime() <= Date.now())) {
+        if (parsed.pathname === '/odeme') { res.writeHead(302, { Location: '/odeme' }); res.end(); }
         else jsonResponse(res, 400, { error: 'Ödeme öncesi güncel belgeleri inceleyip kabul edin' });
         return;
       }
@@ -620,25 +643,13 @@ const server = http.createServer(async (req, res) => {
   }
   // ── KULLANICI API ──
 
-  // ── DENEME SÜRESİ (TRIAL) ──
-  const TRIAL_GUN = 3;
-  function trialDurumuHesapla(user) {
-    const baslangic = user.trialBaslangic ? new Date(user.trialBaslangic) : (user.kayitTarihi ? new Date(user.kayitTarihi) : new Date());
-    const bitis = new Date(baslangic.getTime() + TRIAL_GUN * 24 * 60 * 60 * 1000);
-    const simdi = new Date();
-    const aktif = simdi <= bitis;
-    const kalanGun = Math.max(0, Math.ceil((bitis - simdi) / (24 * 60 * 60 * 1000)));
-    return { trialAktif: aktif, trialBitti: !aktif, trialBitisTarihi: bitis, trialKalanGun: kalanGun };
-  }
-
-  // Kayıt ol: hiçbir parola açık metin olarak kaydedilmez.
   if (parsed.pathname === '/api/kayit' && req.method === 'POST') {
     const body = await getBody(req);
     if (typeof body.ad !== 'string' || !body.ad.trim() || body.ad.length > 200 || !validEmail(body.email) || !validPassword(body.sifre)) { jsonResponse(res, 400, { error: 'Ad, geçerli e-posta ve en az 8 karakterli şifre gerekli' }); return; }
     if (!db) { jsonResponse(res, 503, { error: 'Hizmet hazırlanıyor. Lütfen tekrar deneyin' }); return; }
     if (await findMember(body.email)) { jsonResponse(res, 400, { error: 'Bu e-posta zaten kayıtlı' }); return; }
-    if (body.termsVersion !== '2026-11-18') { jsonResponse(res, 400, { error: 'Kullanım koşullarını okuyup kabul edin' }); return; }
-    const user = { ad: body.ad.trim(), email: body.email.trim().toLowerCase(), passwordHash: await hashPassword(body.sifre), premium: false, kayitTarihi: new Date(), odemeTarihi: null, uyelikBitis: null, trialBaslangic: new Date(), loginCount: 0, termsVersion: body.termsVersion, termsAcceptedAt: new Date(), privacyNoticeVersion: '2026-11-18' };
+    if (body.termsVersion !== legal.VERSION) { jsonResponse(res, 400, { error: 'Kullanım koşullarını okuyup kabul edin' }); return; }
+    const user = { ad: body.ad.trim(), email: body.email.trim().toLowerCase(), passwordHash: await hashPassword(body.sifre), premium: false, kayitTarihi: new Date(), odemeTarihi: null, uyelikBitis: null, loginCount: 0, termsVersion: body.termsVersion, termsAcceptedAt: new Date(), privacyNoticeVersion: '2026-11-18' };
     const inserted = await db.collection('users').insertOne(user); user._id = inserted.insertedId;
     await members.issue(req, res, user, false);
     jsonResponse(res, 200, { ok: true, user: publicMember(user) }); return;
@@ -658,7 +669,10 @@ const server = http.createServer(async (req, res) => {
     const body = await getBody(req);
     const { email, fatura } = body;
     if (!db || !email) { res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'Geçersiz istek' })); return; }
-    try { await db.collection('users').updateOne({ email }, { $set: { fatura: fatura || {} } }); } catch (e) {}
+    if (!fatura || typeof fatura!=='object' || Array.isArray(fatura)) {jsonResponse(res,400,{error:'Geçersiz fatura.'});return;}
+    const clean=Object.fromEntries(['ad','tc','vkn','vd','tel','il','ilce','adres','email'].filter(k=>typeof fatura[k]==='string').map(k=>[k, fatura[k].trim().slice(0,500)]));
+    try { await db.collection('users').updateOne({ _id:req.member._id }, { $set: { fatura: clean } }); }
+    catch { jsonResponse(res,503,{error:'Bilgiler kaydedilemedi.'});return; }
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ ok: true }));
     return;
@@ -785,7 +799,7 @@ const server = http.createServer(async (req, res) => {
       console.log('iyzico ödeme sonucu:', result?.paymentStatus);
       const basarili = result.status === 'success' && result.paymentStatus === 'SUCCESS' && Number(result.price) === pending.total && Number(result.paidPrice) >= pending.total && result.currency === pending.currency && result.basketId === pending.basketId && typeof result.paymentId === 'string';
       if (basarili && email && db) {
-        const now = new Date(), end = new Date(now); end.setFullYear(end.getFullYear() + 1);
+        const now = new Date(), end = new Date(now.getTime()+365*86400000);
         await db.collection('paymentReceipts').updateOne({ _id: result.paymentId }, { $setOnInsert: { email, paidAt: now, expiresAt: end, total: pending.total, paidTotal: Number(result.paidPrice), currency: pending.currency, legalVersion: pending.legalVersion } }, { upsert: true });
         const receipt = await db.collection('paymentReceipts').findOne({ _id: result.paymentId });
         if (!receipt || receipt.email !== email) { jsonResponse(res, 400, { error: 'Ödeme sahipliği doğrulanamadı' }); return; }
@@ -836,12 +850,12 @@ const server = http.createServer(async (req, res) => {
                   </div>
                   <div style="margin-bottom:1.5rem">
                     <div style="font-size:13px;font-weight:700;color:#111;margin-bottom:10px">Neler yapabilirsiniz?</div>
-                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="color:#10B981;font-weight:700">✓</span><span style="font-size:13px;color:#6B7280">Excel ile ürün yükle, satış fiyatı otomatik gelir</span></div>
+                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="color:#10B981;font-weight:700">✓</span><span style="font-size:13px;color:#6B7280">Trendyol mağazanı bağla, ürünlerin otomatik gelsin</span></div>
                     <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="color:#10B981;font-weight:700">✓</span><span style="font-size:13px;color:#6B7280">Komisyon + KDV + Stopaj otomatik hesaplanır</span></div>
                     <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="color:#10B981;font-weight:700">✓</span><span style="font-size:13px;color:#6B7280">Karlı ve zararlı ürünleri anında ayırt et</span></div>
                     <div style="display:flex;align-items:center;gap:8px"><span style="color:#10B981;font-weight:700">✓</span><span style="font-size:13px;color:#6B7280">Anlaşmalı kargo fiyatları dahil hesaplama</span></div>
                   </div>
-                  <a href="https://komisyonhesap.com" style="display:block;text-align:center;padding:14px;background:#F27A1A;color:#fff;border-radius:10px;text-decoration:none;font-size:15px;font-weight:800">Hemen Başla →</a>
+                  <a href="https://komisyonhesap.com/panel" style="display:block;text-align:center;padding:14px;background:#F27A1A;color:#fff;border-radius:10px;text-decoration:none;font-size:15px;font-weight:800">Hemen Başla →</a>
                   <p style="font-size:12px;color:#9CA3AF;text-align:center;margin-top:1.5rem">Herhangi bir sorunuz için <a href="mailto:info@komisyonhesap.com" style="color:#F27A1A">info@komisyonhesap.com</a> adresine yazabilirsiniz.</p>
                 </div>
               </div>`
@@ -858,47 +872,6 @@ const server = http.createServer(async (req, res) => {
         res.end(html);
       }
     });
-    return;
-  }
-
-  // Ürünleri kaydet
-  // ── Ürün Listesi Sil (premium süresi dolunca) ──
-  if (parsed.pathname === '/api/urunler/sil' && req.method === 'POST') {
-    const body = await getBody(req);
-    const { email } = body;
-    if (!db || !email) { res.writeHead(400); res.end(JSON.stringify({ error: 'Geçersiz istek' })); return; }
-    // Premium kontrolü — gerçekten süresi dolmuş mu?
-    const user = await db.collection('users').findOne({ email });
-    if (user && user.uyelikBitis && new Date(user.uyelikBitis) < new Date()) {
-      await db.collection('users').updateOne({ email }, { $set: { premium: false, urunler: [] } });
-    }
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true }));
-    return;
-  }
-
-  if (parsed.pathname === '/api/urunler/kaydet' && req.method === 'POST') {
-    const body = await getBody(req);
-    const { email, urunler } = body;
-    if (!Array.isArray(urunler) || urunler.length > 25000) { jsonResponse(res, 400, { error: 'Geçerli ürün listesi gerekli' }); return; }
-    if (!email || !db) { res.writeHead(400); res.end(JSON.stringify({ error: 'Hata' })); return; }
-    await db.collection('urunler').updateOne(
-      { email },
-      { $set: { email, urunler, guncelleme: new Date() } },
-      { upsert: true }
-    );
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true }));
-    return;
-  }
-
-  // Ürünleri yükle
-  if (parsed.pathname === '/api/urunler/yukle' && req.method === 'GET') {
-    const email = parsed.query.email;
-    if (!email || !db) { res.writeHead(400); res.end(JSON.stringify({ urunler: [] })); return; }
-    const doc = await db.collection('urunler').findOne({ email });
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ urunler: doc ? doc.urunler : [] }));
     return;
   }
 
@@ -1141,11 +1114,7 @@ async function sifirla(){
     const users = await db.collection('users').find({}, { projection: { sifre: 0, passwordHash: 0, resetToken: 0, resetTokenHash: 0, resetTokenExpiry: 0 } }).sort({ kayitTarihi: -1 }).toArray();
     const usersWithTrial = users.map(raw => {
       const { sifre, passwordHash, resetToken, resetTokenHash, resetTokenExpiry, ...u } = raw;
-      if (!u.premium) {
-        const t = trialDurumuHesapla(u);
-        return Object.assign({}, u, { trialAktif: t.trialAktif, trialKalanGun: t.trialKalanGun, trialBitisTarihi: t.trialBitisTarihi });
-      }
-      return u;
+      return { ...u, premium: paidPanelAccess(raw), trialAktif: false, trialKalanGun: 0 };
     });
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(usersWithTrial));
@@ -1269,7 +1238,7 @@ async function sifirla(){
           <h2 id="blog-rehber-baslik" style="font-family:'Plus Jakarta Sans',sans-serif;font-size:25px;font-weight:800;color:#2A211A;margin-bottom:14px">Trendyol satışlarında gerçek kârı nasıl takip edebilirsiniz?</h2>
           <p style="margin-bottom:14px">Trendyol’da satış yaparken yalnızca satış fiyatı ile ürün alış maliyeti arasındaki farka bakmak gerçek kazancı göstermez. Kategoriye göre değişen komisyon oranı, komisyonun KDV’si, kargo gideri, hizmet bedeli, kampanya indirimi ve elektronik ticaret kapsamındaki yüzde 1 stopaj birlikte değerlendirilmelidir. Bu kalemlerden biri eksik bırakıldığında kârlı görünen bir ürün gerçekte zarar edebilir.</p>
           <p style="margin-bottom:14px">KomisyonHesap blogunda Trendyol komisyon hesaplama, net kâr analizi, kargo maliyeti, avantajlı etiket kampanyaları ve satıcı operasyonları hakkında güncel rehberler yayımlıyoruz. Her rehberde satıcının kendi panelindeki güncel oranları esas alması gerektiğini hatırlatıyor; sabit oran varsayımıyla yanıltıcı sonuç üretilmesini önlemeyi amaçlıyoruz.</p>
-          <p>Tek ürün için hızlı sonuç almak isterseniz <a href="/trendyol-komisyon-hesaplama">ücretsiz hesaplama aracını</a> kullanabilirsiniz. Çok sayıda ürününüz varsa Trendyol ürün Excel’inizi ana uygulamaya yükleyerek satış fiyatı, komisyon, alış maliyeti ve kargo bilgilerini ürün bazında inceleyebilir; zarar eden ürünleri tek ekranda ayırabilirsiniz.</p>
+          <p>Tek ürün için hızlı sonuç almak isterseniz <a href="/trendyol-komisyon-hesaplama">ücretsiz hesaplama aracını</a> kullanabilirsiniz. Çok sayıda ürününüz varsa Premium üyelikle Trendyol mağazanızı bağlayarak satış fiyatı, komisyon, alış maliyeti ve kargo bilgilerini ürün bazında inceleyebilir; zarar eden ürünleri tek ekranda ayırabilirsiniz.</p>
         </section>
       </div>` + BLOG_FOOT;
     res.writeHead(200, {
@@ -1308,7 +1277,7 @@ async function sifirla(){
     const seoAciklama = isAdvantageGuide ? ADVANTAGE_DESCRIPTION : blogSeoAciklama(y);
     const articleContent = isAdvantageGuide ? String(y.icerik || '').replace(
       /komisyonhesap’ın ücretsiz demosunu kredi kartı girmeden deneyebilir, sistemin nasıl çalıştığını örnek ürünlerle görebilirsiniz\. Kendi Trendyol ürünlerinizi Excel ile yükleyip sınırsız analiz etmek için Premium üyeliğe geçebilirsiniz\.(?:\s+Hemen deneyin: https:\/\/komisyonhesap\.com\/?)?/,
-      'Üç teklifin örnek hesabını bu sayfada inceleyebilir, kendi Trendyol ürünlerinizi Excel ile yüklemek için [3 günlük ücretsiz denemeyi](/?trial=1&from=advantage_example) başlatabilirsiniz.'
+      'Üç teklifin örnek hesabını bu sayfada inceleyebilir, kendi ürünlerinizi otomatik almak için [Premium hesabınızı](/?kayit=1&from=advantage_example) oluşturabilirsiniz.'
     ) : y.icerik;
     const blogJsonLd = `<script type="application/ld+json">${guvenliJsonLd({
       '@context': 'https://schema.org', '@type': 'BlogPosting', headline: isAdvantageGuide ? ADVANTAGE_TITLE : y.baslik,
@@ -1354,14 +1323,14 @@ async function sifirla(){
           <a href="/trendyol-maliyet-hesaplama">Başabaş satış fiyatını bulma</a> ·
           ${!isAdvantageGuide && /avantaj|kampanya|buybox|kupon/.test(slug) ? `<a href="${ADVANTAGE_URL}#teklif-karsilastirma">Avantajlı Etiket kâr karşılaştırması</a> ·` : ''}
           <a href="/trendyol-stopaj-hesaplama">Stopaj hesaplama</a> ·
-          <a href="/trendyolda-zarar-eden-urun-nasil-bulunur">Excel ile zarar eden ürünleri bulma</a>
+          <a href="/trendyolda-zarar-eden-urun-nasil-bulunur">Zarar eden ürünleri bulma</a>
           <p style="margin-top:12px"><a data-kh-excel href="/downloads/trendyol-kar-hesaplama-ornek.xlsx" download>Ücretsiz tek ürün kâr hesaplama Excel örneğini indir</a>. Formülleri açık dosyada kendi satış ve maliyetlerinizi deneyin.</p>
           <div data-kh-sharing></div>
         </nav>
         <div style="margin-top:44px;padding:28px;background:linear-gradient(135deg,#FFF3E6,#FFE8D0);border-radius:18px;text-align:center">
-          <div style="font-family:'Plus Jakarta Sans',sans-serif;font-size:22px;font-weight:800;color:#221A12;margin-bottom:8px">Önce tek ürünü ücretsiz hesapla, sonra tüm Excel'ini analiz et</div>
-          <div style="color:#6B5E50;margin-bottom:18px">Komisyon, KDV, %1 stopaj, kargo ve hizmet bedeli sonrası net kârını gör. Kendi Excel'inle 3 günlük tam erişim denemesi de mevcut.</div>
-          <a href="/?trial=1&amp;from=blog_guide" style="display:inline-block;padding:13px 28px;border-radius:12px;background:linear-gradient(180deg,#FF9A42,#F27A1A);color:#fff!important;font-weight:800;text-decoration:none!important">Kendi Excel’inle 3 Gün Ücretsiz Dene →</a>
+          <div style="font-family:'Plus Jakarta Sans',sans-serif;font-size:22px;font-weight:800;color:#221A12;margin-bottom:8px">Önce tek ürünü ücretsiz hesapla, sonra mağazanı bağla</div>
+          <div style="color:#6B5E50;margin-bottom:18px">Komisyon, KDV, %1 stopaj, kargo ve hizmet bedeli sonrası net kârını gör. Premium ile Trendyol ürünlerin otomatik gelir.</div>
+          <a href="/?kayit=1&amp;from=blog_guide" style="display:inline-block;padding:13px 28px;border-radius:12px;background:linear-gradient(180deg,#FF9A42,#F27A1A);color:#fff!important;font-weight:800;text-decoration:none!important">Premium hesap oluştur →</a>
           <p style="font-size:13px;margin-top:12px;color:#6B5E50">Kredi kartı gerekmez · Otomatik ödeme yok · Deneme sonrası yıllık 1.500 TL KDV dahil</p>
         </div>
       </article>
@@ -1497,11 +1466,11 @@ header{background:#fff;border-bottom:1px solid #E5E7EB;padding:0 2rem;height:64p
         <div class="plan-period">/ yıl · KDV dahil · = günde ₺4,10</div>
       </div>
       <div class="plan-body">
-        <div class="feature"><div class="feature-icon">✓</div>Excel ile otomatik ürün yükleme</div>
+        <div class="feature"><div class="feature-icon">✓</div>Trendyol API ile otomatik ürün aktarımı</div>
         <div class="feature"><div class="feature-icon">✓</div>Komisyon + KDV + Stopaj analizi</div>
         <div class="feature"><div class="feature-icon">✓</div>Ürün görselleri otomatik</div>
-        <div class="feature"><div class="feature-icon">✓</div>Sınırsız ürün analizi</div>
-        <div class="feature"><div class="feature-icon">✓</div>Anlaşmalı kargo barem tablosu</div>
+        <div class="feature"><div class="feature-icon">✓</div>Ürün kârlılığı ve ön muhasebe</div>
+        <div class="feature"><div class="feature-icon">✓</div>Kargo ve hizmet bedeli takibi</div>
         <div class="feature"><div class="feature-icon">✓</div>1 yıl tüm güncellemeler ücretsiz</div>
       </div>
     </div>
@@ -1532,13 +1501,15 @@ header{background:#fff;border-bottom:1px solid #E5E7EB;padding:0 2rem;height:64p
 </div>
 
 <scr` + 'ipt>' + `
-const email = decodeURIComponent('${email}');
-// localStorage'dan fatura bilgilerini al
-let faturaData = {};
-try { faturaData = JSON.parse(localStorage.getItem('kp_fatura') || '{}'); } catch(e){}
+
 
 async function odemeSayfasiYukle(){
   try{
+    const current=await fetch('/api/member/oturum',{cache:'no-store'});
+    if(!current.ok){location.replace('/?panel=api');return;}
+    const {user}=await current.json();
+    if(user.panelAccess){location.replace('/panel');return;}
+    const email=user.email,faturaData=user.fatura||{};
     const r = await fetch('/api/odeme-token', {
       method: 'POST',
       headers: {'Content-Type':'application/json'},
@@ -1576,7 +1547,7 @@ async function odemeSayfasiYukle(){
 
 window.iyziEventSubscribe = function(e){
   if(e && e.status === 'success'){
-    localStorage.removeItem('kp_fatura');
+
     window.location.href = 'https://komisyonhesap.com?odeme=basarili';
   } else if(e && e.status === 'failure'){
     window.location.href = 'https://komisyonhesap.com?odeme=basarisiz';
