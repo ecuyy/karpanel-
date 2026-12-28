@@ -69,6 +69,7 @@ function createPublicAssets(root) {
   // Deferred application scripts use normal discovery instead of competing via preload.
   home.link = preloadHeaders.join(', ');
   const pages = new Map([['/', home]]);
+  pages.set('/guvenlik', resource(fs.readFileSync(path.join(root, 'guvenlik.html')), 'text/html; charset=utf-8', 'public, max-age=300'));
   const aliases = new Map([['/index.html', '/']]);
   for (const slug of ['trendyol-komisyon-hesaplama', 'trendyol-maliyet-hesaplama', 'trendyol-net-kar-hesaplama', 'trendyol-stopaj-hesaplama', 'trendyolda-zarar-eden-urun-nasil-bulunur']) {
     const page = resource(fs.readFileSync(path.join(root, slug + '.html')), 'text/html; charset=utf-8', 'public, max-age=300');

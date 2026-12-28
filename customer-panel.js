@@ -165,7 +165,11 @@ function createCustomerPanel({ getDb, members, fetchImpl = globalThis.fetch, ena
       if (page && !response.ok) throw Error('panel_unavailable');
       const out = { 'Content-Type': response.headers.get('content-type') || 'application/octet-stream', 'Cache-Control': asset ? 'public, max-age=3600' : 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow, noarchive', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'SAMEORIGIN' };
       // Restrict the credential form to first-party scripts and same-origin API calls.
-      if (page) out['Content-Security-Policy'] = "script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'self'; frame-ancestors 'self'; object-src 'none'";
+      if (page) {
+        out['X-Frame-Options']='DENY';
+        out['Referrer-Policy']='no-referrer';
+        out['Content-Security-Policy']="script-src 'self'; script-src-attr 'none'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; img-src 'self' data: blob: https://*.dsmcdn.com https://*.trendyol.com";
+      }
       for (const h of ['content-disposition', 'etag']) if (response.headers.has(h)) out[h] = response.headers.get(h);
       if (response.status >= 300 && response.status < 400) {
         const target = new URL(response.headers.get('location') || '/', UPSTREAM);
@@ -175,7 +179,13 @@ function createCustomerPanel({ getDb, members, fetchImpl = globalThis.fetch, ena
       if (page && req.method==='GET' && members.viewId && out['Content-Type'].includes('text/html')) {
         const tag = '<link rel="icon" type="image/svg+xml" sizes="any" href="/assets/panel-icon-v1.svg">'+
           '<script src="/member-session.js" data-private="panel" data-view="'+members.viewId(req)+'"></script>';
-        const html=await response.text();
+        const html=(await response.text()).replace(/<script\b[^>]*\bsrc=["']https:\/\/floot\.com\/t\.js["'][^>]*>\s*<\/script>/gi,'');
+        // Allow precisely the generated stylesheet order, without enabling arbitrary inline script.
+        const css=html.match(/<script>(window\.__FLOOT_CSS_ORDER__=\[[^\]]{0,8192}\];?)<\/script>/);
+        if(css && /^window\.__FLOOT_CSS_ORDER__=\[\s*(?:"\/_assets\/[\w./-]+\.css"\s*,?\s*)*\];?$/.test(css[1])){
+          const digest=crypto.createHash('sha256').update(css[1]).digest('base64');
+          out['Content-Security-Policy']=out['Content-Security-Policy'].replace("script-src 'self'","script-src 'self' 'sha256-"+digest+"'");
+        }
         delete out.etag;
         res.writeHead(response.status,out);
         res.end(html.replace(/<head\b[^>]*>/i, head=>head+tag));return true;

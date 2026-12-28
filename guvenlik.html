@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Güvenlik ve Veri Koruma | KomisyonHesap</title>
+<meta name="description" content="Trendyol API bağlantısında hangi bilgilerin işlendiğini, erişim kontrollerini ve bağlantıyı nasıl kaldırabileceğini öğren.">
+<meta name="referrer" content="no-referrer">
+<link rel="canonical" href="https://komisyonhesap.com/guvenlik">
+<link rel="icon" type="image/svg+xml" href="/assets/panel-icon-v1.svg">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:#142b44;font:16px/1.65 system-ui,sans-serif}header{background:white;border-bottom:1px solid #e2e8ee}
+main,nav,footer{width:min(850px,calc(100% - 36px));margin:auto}a{color:#08665e;text-underline-offset:4px}
+nav,nav a,footer{display:flex;align-items:center;gap:10px}nav,footer{justify-content:space-between;min-height:72px}nav a{text-decoration:none;font-weight:650;font-size:14px}
+nav a:first-child{font-weight:800;color:#10213b;font-size:20px;letter-spacing:-1px}nav b{color:#cb5204}main{padding:30px 0 10px}
+.hero,article{padding:clamp(24px,5vw,44px);border-radius:20px}
+.hero{background:linear-gradient(112deg,#10213b,#11485a);color:#fff}.hero span{font-weight:600;font-size:14px;color:#88e1d2}
+h1,h2,p{margin:0}h1{font-size:clamp(28px,5vw,40px);line-height:1.15;letter-spacing:-.04em;margin:10px 0 16px}
+.hero p{color:#dfedf5;max-width:650px}article{background:white;border:1px solid #e3e8ed;margin-top:20px}
+section+section{margin-top:24px;padding-top:24px;border-top:1px solid #e1e9ef}
+h2{font-size:20px;letter-spacing:-.4px;line-height:1.3;margin-bottom:8px}article p{color:#435970}p+p{margin-top:10px}
+aside{background:#e6f6f1;border-radius:13px;padding:20px;color:#0a594d;margin-top:24px}footer{font-size:14px;flex-wrap:wrap;padding-bottom:18px}
+@media(max-width:430px){nav a:first-child{font-size:17px}nav img{width:30px}nav,nav a{gap:6px}body{font-size:15px}article,.hero{padding:21px}}
+</style>
+</head>
+<body>
+<header><nav><a href="/panel" aria-label="KomisyonHesap paneli"><img src="/assets/panel-icon-v1.svg" width="35" alt=""><span>komisyon<b>hesap</b></span></a><a href="/panel">Panele dön →</a></nav></header>
+<main>
+<div class="hero"><span>Trendyol mağaza bağlantısı</span><h1>Güvenlik ve veri koruma</h1><p>Verilerin hangi amaçla kullanıldığını öğren, bağlantını yönet ve bir sorun gördüğünde ne yapacağını bil.</p></div>
+<article>
+<section><h2>Mağazamda neler yapılır?</h2><p>KomisyonHesap ürün, sipariş, iade, komisyon, kargo ve finansal hareketleri kârlılık hesapları için okur. Entegrasyonun fiyat, stok veya sipariş değiştirme işlemi yoktur. Bu sınır KomisyonHesap uygulamasında uygulanır. Trendyol anahtarının kendisi daha geniş yetkilere sahip olabilir.</p></section>
+<section><h2>API anahtarlarım nasıl korunur?</h2><p>Satıcı numaran ve API bilgilerin şifreli bağlantıyla sunucuya iletilir. API Key ve API Secret, hesap ve mağaza bilgilerine bağlı olarak AES-256-GCM ile şifrelenerek saklanır. Kayıt sonrasında gizli anahtarlar panele geri gönderilmez.</p><p>Sunucunun Trendyol ile iletişim kurarken bu bilgileri kullanması gerekir. Trendyol satıcı hesabının parolasını istemeyiz.</p></section>
+<section><h2>Veriler nerede işlenir?</h2><p>Üyelik ve panel bağlantısı için Render, mağaza bağlantısı ve analiz için Floot altyapısını kullanıyoruz. Render web sunucusu ABD’dedir. Veriler hizmetin sunulması sırasında yurt dışında işlenebilir. Kartla ödeme iyzico üzerinden yapılır. <a href="/yasal/kvkk">Aydınlatma metnini incele</a>.</p></section>
+<section><h2>Bağlantıyı nasıl kaldırabilirim?</h2><p>Panelde <strong>API bağlantısı</strong> bölümünü açıp <strong>Bağlantıyı kaldır</strong> düğmesine bas. Kayıtlı bağlantı silinir ve yeni veri alımı durur. Önceden içe aktarılan kayıtlar otomatik olarak silinmez. Hesabım ve Üyelik bölümündeki Kişisel verilerim alanından silme talebi gönderebilirsin.</p><p>Bu işlem Trendyol’daki anahtarı iptal etmez. Anahtarını başkasının öğrenmiş olabileceğini düşünüyorsan Trendyol üzerinden yenile ve bağlı diğer uygulamaları da kontrol et.</p></section>
+<aside><strong>Şüpheli bir işlem mi gördün?</strong><br>Bağlantıyı kaldır, hesap şifreni değiştir ve <a href="mailto:info@komisyonhesap.com">info@komisyonhesap.com</a> adresine bildir. Bildiriminde şifre, API anahtarı, doğrulama kodu veya müşteri bilgisi paylaşma.</aside>
+</article>
+</main>
+<footer><a href="/yasal/gizlilik">Gizlilik politikası</a><a href="/yasal/kvkk">KVKK</a><a href="/uyelik">Hesabım ve Üyelik</a></footer>
+</body>
+</html>

@@ -94,3 +94,10 @@ test('font loading uses compact variable faces with Turkish coverage and never p
 });
 console.log(JSON.stringify({ htmlBefore: Buffer.byteLength(original), htmlAfter: home.body.length, brotliHTML: request('/', { 'accept-encoding': 'br' }).body.length }));
 
+test('security page is public, local and contains no tracking or input forms',()=>{
+ const r=request('/guvenlik');
+ assert.equal(r.status,200);
+ assert.match(String(r.body),/Güvenlik ve veri koruma/);
+ assert.doesNotMatch(String(r.body),/<(?:input|form|script|iframe)\b/i);
+ assert.match(html,/href="\/guvenlik"/);
+});

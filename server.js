@@ -237,6 +237,8 @@ async function waitForDb(timeoutMs = 5000) {
 
 function corsHeaders(res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Strict-Transport-Security','max-age=86400');
+  res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=(), usb=()');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, PUT, DELETE');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
@@ -568,6 +570,9 @@ const server = http.createServer(async (req, res) => {
     if (!members.allow(req, parsed.pathname, parsed.pathname.includes('sifirla-mail') ? 4 : 15)) { jsonResponse(res, 429, { error: 'Çok fazla deneme yapıldı. Bir süre sonra tekrar deneyin' }); return; }
   }
 
+  if (parsed.pathname === '/guvenlik') {
+    res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+  }
   // Public-only immutable assets and precompressed pages; private routes stay untouched.
   if (servePublicAssets(req, res, parsed.pathname)) return;
 
