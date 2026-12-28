@@ -66,7 +66,7 @@ function createPublicAssets(root) {
     preloadHeaders.push('<'+logo[1]+'>; rel=preload; as=image; fetchpriority=high');
   }
   html = html.replace('</head>', preload.join('\n') + '\n</head>');
-  const home = resource(html, 'text/html; charset=utf-8', 'public, max-age=60, stale-while-revalidate=300');
+  const home = resource(html, 'text/html; charset=utf-8', 'no-cache');
   // Discover rendering assets with response headers, before parsing the HTML.
   // Deferred application scripts use normal discovery instead of competing via preload.
   home.link = preloadHeaders.join(', ');
