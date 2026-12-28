@@ -1,6 +1,7 @@
 'use strict';
 const crypto = require('node:crypto');
 const { Readable } = require('node:stream');
+const { paidPanelAccess } = require('./member-security');
 
 const UPSTREAM = 'https://komisyonhesap-api.floot.app';
 const ISSUER = 'https://komisyonhesap.com';
@@ -73,7 +74,7 @@ function createCustomerPanel({ getDb, members, publicMember, fetchImpl = globalT
     const row = await (await codes()).findOneAndDelete({ _id: digest(data.code), expiresAt: { $gt: new Date() } });
     if (!row) return reply(res, 401, 'Bağlantının süresi doldu.');
     const member = await getDb().collection('users').findOne({ email: row.email });
-    if (!member || String(member._id) !== row.subject || !publicMember(member).premium) return reply(res, 403, 'Üyelik erişimi bulunamadı.');
+    if (!member || String(member._id) !== row.subject || !paidPanelAccess(member)) return reply(res, 403, 'Aktif ücretli üyelik gerekli.');
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' });
     res.end(JSON.stringify({ subject: row.subject, displayName: String(member.ad || 'KomisyonHesap üyesi').slice(0, 200), active: true }));
   }
@@ -98,7 +99,11 @@ function createCustomerPanel({ getDb, members, publicMember, fetchImpl = globalT
         else reply(res, 401, 'KomisyonHesap hesabınıza giriş yapın.');
         return true;
       }
-      if (!publicMember(member).premium) { reply(res, 403, 'Aktif üyelik veya deneme süresi gerekli.'); return true; }
+      if (!paidPanelAccess(member)) {
+        if (page) { res.writeHead(303, { Location: '/?odeme=onaygerekli', 'Cache-Control': 'no-store' }); res.end(); }
+        else reply(res, 403, 'Aktif ücretli üyelik gerekli.');
+        return true;
+      }
     }
     try {
       const body = req.method === 'POST' ? await bodyBytes(req) : undefined;
