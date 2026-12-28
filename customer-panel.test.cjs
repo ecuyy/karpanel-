@@ -5,8 +5,8 @@ const crypto = require('node:crypto');
 const { createCustomerPanel, UPSTREAM, sessionKey } = require('./customer-panel');
 function fixture() {
   const issued = new Map(), calls = [], members = new Map();
-  const alice = { _id: '111111111111111111111111', email: 'a@example.invalid', ad: 'A', active: true };
-  const bob = { _id: '222222222222222222222222', email: 'b@example.invalid', ad: 'B', active: true };
+  const alice = { _id: '111111111111111111111111', email: 'a@example.invalid', ad: 'A', active: true, premium: true, uyelikBitis: '2030-01-01' };
+  const bob = { _id: '222222222222222222222222', email: 'b@example.invalid', ad: 'B', active: true, premium: true, uyelikBitis: '2030-01-01' };
   members.set('a'.repeat(64), alice); members.set('b'.repeat(64), bob);
   const db = { collection(name) { return name === 'users' ? { async findOne(q) { return [alice, bob].find(x => x.email === q.email); } } : {
     async createIndex() {}, async insertOne(row) { issued.set(row._id, row); },
@@ -38,9 +38,9 @@ test('unauthenticated requests never contact the panel; pages return to the exis
   assert.equal(f.calls.length, 0);
 });
 test('expired membership and cross-origin writes cannot start an import', async () => {
-  const f = fixture(); f.alice.active = false;
+  const f = fixture(); f.alice.premium = false;
   assert.equal((await f.request('/_api/connection', 'a'.repeat(64), {})).status, 403);
-  f.alice.active = true;
+  f.alice.premium = true;
   assert.equal((await f.request('/_api/panel', 'a'.repeat(64), {}, { origin: 'https://evil.invalid' })).status, 403);
   assert.equal((await f.request('/_api/panel', 'a'.repeat(64), {}, { 'sec-fetch-site': 'cross-site' })).status, 403);
   assert.equal(f.calls.length, 0);
@@ -69,7 +69,7 @@ test('exchange codes are one use, expire and resolve membership again when excha
   assert.equal((await f.request('/api/customer-panel/exchange', null, { code })).status, 401);
   await f.request('/panel', 'b'.repeat(64));
   const second = JSON.parse(f.calls.find(x => x.url.endsWith('/memberBridge') && JSON.parse(x.init.body).code !== code).init.body).code;
-  f.bob.active = false;
+  f.bob.premium = false;
   assert.equal((await f.request('/api/customer-panel/exchange', null, { code: second })).status, 403);
   f.members.set('c'.repeat(64), f.alice);
   await f.request('/panel', 'c'.repeat(64));

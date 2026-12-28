@@ -38,12 +38,22 @@ async function migrateLegacyPasswords(db) {
   }
   return rows.length;
 }
+function paidPanelAccess(user, now = Date.now()) {
+  if (!user || user.premium !== true) return false;
+  if (user.uyelikBitis) {
+    const end = new Date(user.uyelikBitis).getTime();
+    return Number.isFinite(end) && end > now;
+  }
+  if (!user.odemeTarihi) return false;
+  const paidAt = new Date(user.odemeTarihi).getTime();
+  return Number.isFinite(paidAt) && paidAt <= now && paidAt + 365 * 86400000 > now;
+}
 function publicMember(user) {
   const started = new Date(user.trialBaslangic || user.kayitTarihi || 0);
   const trialEnd = new Date(started.getTime() + 3 * 86400000);
-  const paid = !!user.premium && (!user.uyelikBitis || new Date(user.uyelikBitis) > new Date());
+  const paid = paidPanelAccess(user);
   const trialAktif = !paid && trialEnd > new Date();
-  return { ad: user.ad, email: user.email, premium: paid || trialAktif, odemeTarihi: user.odemeTarihi || null, uyelikBitis: user.uyelikBitis || null, fatura: user.fatura || null, trialAktif, trialBitti: !paid && !trialAktif, trialBitisTarihi: trialEnd, trialKalanGun: trialAktif ? Math.ceil((trialEnd - Date.now()) / 86400000) : 0 };
+  return { ad: user.ad, email: user.email, premium: paid || trialAktif, panelAccess: paid, odemeTarihi: user.odemeTarihi || null, uyelikBitis: user.uyelikBitis || null, fatura: user.fatura || null, trialAktif, trialBitti: !paid && !trialAktif, trialBitisTarihi: trialEnd, trialKalanGun: trialAktif ? Math.ceil((trialEnd - Date.now()) / 86400000) : 0 };
 }
 function createMemberSecurity(getDb) {
   const attempts = new Map();
@@ -82,4 +92,4 @@ function createMemberSecurity(getDb) {
   async function revoke(email) { await getDb().collection('memberSessions').deleteMany({ email }); }
   return { allow, issue, member, logout, revoke };
 }
-module.exports = { hashPassword, verifyPassword, checkPassword, migrateLegacyPasswords, publicMember, createMemberSecurity };
+module.exports = { hashPassword, verifyPassword, checkPassword, migrateLegacyPasswords, publicMember, paidPanelAccess, createMemberSecurity };
