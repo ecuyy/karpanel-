@@ -6,80 +6,211 @@
 <meta name="robots" content="noindex,nofollow">
 <script src="/member-session.js" data-private="billing" data-view="__MEMBER_VIEW__"></script>
 <script src="/privacy.js"></script>
-<title>Üyelik ve ödeme | KomisyonHesap</title>
+<title>Hesabım ve Üyelik | KomisyonHesap</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:#162b42;font:15px/1.55 Inter,system-ui,sans-serif}
-header{background:white;border-bottom:1px solid #e1e7ef}
-header>div,main{width:min(100% - 36px,960px);margin:auto}
-header>div,.row,.price{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
-header>div{min-height:72px;padding:12px 0}.brand{font-size:21px;font-weight:800;letter-spacing:-1px;color:#14110e;text-decoration:none}.brand b{color:#db6108}
-main{padding:42px 0 70px}main>p{margin:0 0 26px}p{margin:8px 0 16px;color:#50647c}h1,h2{margin:0;line-height:1.2;letter-spacing:-.04em}h1{font-size:clamp(25px,5vw,36px);margin-bottom:8px}h2{font-size:21px}
-.grid{display:grid;grid-template-columns:1fr 1.1fr;gap:22px;align-items:start}.card{padding:clamp(19px,3vw,30px);background:white;border-radius:18px;border:1px solid #dfe6ef;box-shadow:0 6px 24px #17314b05;min-width:0}.plan{color:white;background:#162c44;border-color:#162c44}.plan p,.plan small{color:#d1e0eb}
-.badge{font-size:11px;text-transform:uppercase;font-weight:700;letter-spacing:.1em;color:#ffb67d;display:block;margin-bottom:12px}
-.price{align-items:baseline;justify-content:flex-start;margin:18px 0 0}.price strong{font-size:39px;letter-spacing:-.06em}.price span{font-size:14px}
-ul{padding:14px 0 0;list-style:none;border-top:1px solid #ffffff36;margin:20px 0}li{padding:6px 0}li:before{content:"✓";color:#6ee3ba;margin-right:12px;font-weight:bold}
-a{color:#096c66;text-underline-offset:3px}small{font-size:13px}button,.button{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid #cfd9e6;color:#243e58;background:#fff;border-radius:11px;min-height:42px;font:inherit;font-weight:600;padding:9px 16px;text-decoration:none}
-.primary{background:#08766a;color:white;border:none;width:100%;min-height:50px}.primary:hover{background:#076457}.plan .primary{background:#ff9e52;color:#241b15}button:disabled{opacity:.6;cursor:wait}
-input,textarea,select{width:100%;border:1px solid #b9c9d9;border-radius:9px;padding:10px 12px;font:inherit;font-size:16px;color:#18324c;background:#fff}
-label{display:grid;gap:5px;font-size:14px;font-weight:550}form{display:grid;gap:14px;margin-top:18px}
-.accept{display:flex;align-items:flex-start;gap:10px;font-weight:400;cursor:pointer}.accept input{flex:none;accent-color:#08766a;margin:2px 0 0;width:20px;height:20px}
-.links{font-size:13px;display:flex;flex-wrap:wrap;gap:7px 14px}.links a{display:inline-block}
-.note{background:#eef6f6;color:#0c6059;border-radius:10px;padding:13px;font-size:14px;margin-bottom:14px}
-details{border-top:1px solid #e1e7ee;margin-top:16px;padding-top:13px}summary{font-weight:600;cursor:pointer}#identity{overflow-wrap:anywhere}
-[hidden]{display:none!important}output{display:block;color:#8e391e;font-size:14px;overflow-wrap:anywhere}output:empty{display:none}
-#settings{margin-top:22px}.kicker{color:#08766a;font-size:13px;font-weight:bold;margin:0 0 6px}.light{color:#526782;font-size:14px}
-@media(max-width:720px){.grid{grid-template-columns:1fr;gap:14px}main{padding:26px 0}.plan{padding:20px}.price{margin:8px 0}.price strong{font-size:30px}ul{margin:10px 0;padding-top:8px}li{padding:3px 0}.brand{font-size:19px}header button{font-size:13px}}
+:root{color-scheme:light;--ink:#132740;--sub:#53657c;--edge:#dfe6ee;--green:#086b61;--tint:#e8f6f2}
+*{box-sizing:border-box}
+[hidden],output:empty{display:none!important}
+body{margin:0;color:var(--ink);background:#f5f7fb;font:15px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,p{margin:0}a{color:var(--green);text-underline-offset:3px}a:hover{color:#03534a}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button,input,textarea,select{font:inherit;color:inherit}
+button,summary,.action,.support{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button,.action,.support{display:inline-flex;justify-content:center;align-items:center;gap:9px;border:0;border-radius:10px;min-height:42px;padding:10px 15px;background:none;text-decoration:none;font-weight:600;font-size:14px}
+button:disabled{opacity:.58;cursor:wait}
+:focus-visible{outline:3px solid #168372;outline-offset:4px}
+header{background:#fff;border-bottom:1px solid var(--edge)}
+.wrap{width:min(956px,calc(100% - 64px));margin-inline:auto}
+header .wrap,nav,.line,.profile,summary,.plan-head,.support{display:flex;align-items:center}
+header .wrap,.plan-head,.support{justify-content:space-between}
+header .wrap{min-height:76px;gap:18px}
+.brand{font-size:23px;font-weight:800;letter-spacing:-1.4px;text-decoration:none;color:#211d19;line-height:1.1}
+.brand{display:inline-flex;align-items:center;white-space:nowrap;gap:9px}
+.brand b{color:#df640e;font-weight:inherit}
+.brand svg{width:38px;height:auto;aspect-ratio:362/284;mix-blend-mode:multiply}
+nav{gap:12px}
+#resume{color:var(--ink);border:1px solid #dae2ea}
+#resume:hover,#logout:hover{background:#f3f6f9}
+#logout{color:var(--sub);padding-inline:11px}
+#logout:hover{color:#a13226}
+nav svg{width:17px;height:17px}
+main{padding:clamp(30px,5.5vw,68px) 0}
+h1{font-size:clamp(26px,3vw,34px);line-height:1.2;letter-spacing:-.045em;margin-bottom:28px;font-weight:720}
+#content{display:grid;align-items:start;grid-template-columns:minmax(305px,.8fr) minmax(400px,1.2fr);gap:26px}
+.card{border:1px solid var(--edge);border-radius:20px;background:white;box-shadow:0 4px 12px #113a5b04,0 1px 3px #0f2a4705;min-width:0}
+.plan{color:white;background:linear-gradient(120deg,#112340 5%,#143652 82%,#124655);border-radius:20px;position:relative;isolation:isolate;overflow:hidden;padding:26px 27px;box-shadow:0 10px 24px -12px #133c535c}
+.plan::before{content:"";position:absolute;z-index:-1;width:535px;height:425px;inset:-234px auto auto 28%;border-radius:50%;transform:rotate(-32deg);background:repeating-radial-gradient(ellipse,transparent 0 10px,#80e6d627 11px,transparent 12px 16px);mask-image:linear-gradient(225deg,#000 44%,transparent 91%);pointer-events:none}
+.crown{display:grid;place-items:center;width:43px;height:43px;background:#ffffff0f;border:1px solid #ffffff33;color:#ffce8e;border-radius:13px}
+.crown svg{width:24px;height:24px;stroke-width:1.65}
+#status{display:inline-flex;align-items:center;gap:7px;background:#164950;color:#a7f9dc;border:1px solid #92ead82b;line-height:1;font-size:13px;font-weight:650;padding:8px 11px;border-radius:24px}
+#status::before{content:"";width:7px;height:7px;border-radius:50%;background:#63e3ba}
+#status[data-due]{color:#ffe3ad;background:#504532;border-color:#f6d18e40}
+#status[data-due]::before{background:#ffca7c}
+.plan h2{font-size:29px;font-weight:680;line-height:1.2;letter-spacing:-1px;margin:20px 0 4px}
+.plan p,.plan small{font-size:14px;color:#c3d4e8}
+.plan .line,.price{margin-top:23px;padding-top:21px;border-top:1px solid #ffffff29}
+.plan .line{gap:12px}
+.plan .line svg{color:#a7e8df;width:21px;height:21px}
+.plan .line span{display:block;color:#c4d4e7;font-size:13px}
+.plan .line strong{display:block;line-height:1.35;margin-top:3px;font-size:18px;letter-spacing:-.3px;font-weight:600}
+#days{margin-left:auto;text-align:right;color:#b5f2e1;font-size:13px;font-weight:600;max-width:105px}
+.price strong{font-weight:680;display:block;font-size:26px;letter-spacing:-.7px;line-height:1.25;margin-bottom:5px}
+#state{margin-top:12px;font-size:14px}
+.support{width:100%;padding:14px 18px;margin-top:16px;font-weight:580;color:#384e69;border-radius:15px}
+.support:hover{color:var(--green);border-color:#a5cfc9}
+.support>svg:last-child{margin-left:auto;width:17px;color:#708098}
+.profile{gap:17px;padding:26px 28px;background:linear-gradient(112deg,#f4fbfa,#fff 77%);border-radius:20px 20px 0 0;border-bottom:1px solid var(--edge)}
+.avatar{display:grid;place-items:center;flex-shrink:0;width:56px;aspect-ratio:1;font-size:19px;background:#d6f1ea;border:1px solid #bce5db;border-radius:50%;color:#0a695c;font-weight:700;letter-spacing:-.5px}
+.profile>div{min-width:0;overflow-wrap:anywhere}
+.profile h2{font-size:21px;line-height:1.3;font-weight:660;letter-spacing:-.55px}
+#identity{color:var(--sub);font-size:14px;margin-top:4px}
+details{margin-inline:25px}
+details+details{border-top:1px solid #e5ebf1}
+summary{list-style:none;min-height:78px;gap:15px;font-weight:600;letter-spacing:-.15px;padding:14px 2px;border-radius:6px}
+summary::-webkit-details-marker{display:none}
+summary .symbol{width:39px;height:39px;background:#f1f5f9;color:#445c77;border-radius:12px;display:grid;place-items:center;flex-shrink:0}
+summary::after{content:"";display:block;flex:none;width:8px;height:8px;border:solid #72829a;border-width:0 1.8px 1.8px 0;transform:translateY(-2px) rotate(45deg);margin:0 6px 0 auto;transition:transform .18s}
+details[open] summary,summary:hover{color:var(--green)}
+details[open] .symbol,summary:hover .symbol{color:var(--green);background:var(--tint)}
+details[open] summary::after{transform:translateY(2px) rotate(225deg)}
+form{display:grid;gap:16px;padding:2px 2px 25px}
+#billing{grid-template-columns:repeat(2,minmax(0,1fr))}
+.full,#billing output{grid-column:1/-1}
+label{display:grid;gap:6px;min-width:0;font-weight:550;font-size:14px}
+input,textarea,select{width:100%;min-width:0;border:1px solid #c8d4e1;background:#fff;border-radius:10px;padding:10px 12px;font-size:15px;font-weight:400;line-height:1.4}
+textarea{resize:vertical;min-height:82px}select{cursor:pointer}input:focus,textarea:focus,select:focus{outline:0;border-color:#148678;box-shadow:0 0 0 3px #1c9e881f}
+.primary{background:var(--green);color:#fff;justify-self:start;min-height:44px;padding-inline:20px}
+.primary:hover{background:#06584f;color:white}
+output,#error{display:block;padding:12px 14px;background:#fff3eb;color:#913516;border-radius:10px;font-size:14px;overflow-wrap:anywhere}
+output[data-ok]{background:var(--tint);color:var(--green)}
+#checkout{margin:0 25px;padding:24px 2px;border-bottom:1px solid var(--edge)}
+#checkout h2{font-size:18px;font-weight:650;letter-spacing:-.4px}
+#checkout .primary{width:100%;font-size:15px;min-height:48px}
+.links{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}
+.accept{display:flex;align-items:flex-start;gap:10px;font-weight:400;cursor:pointer}
+.accept input{flex:none;accent-color:var(--green);margin-top:1px;width:19px;height:19px}
+.footnote{font-size:13px;color:var(--sub)}
+#checkout .footnote{text-align:center;margin-top:-6px}
+#error a{display:inline-block;font-weight:600;margin-left:8px}
+@media(max-width:835px){
+ .wrap{width:calc(100% - 36px)}
+ #content{grid-template-columns:minmax(272px,.86fr) minmax(360px,1.14fr);gap:16px}
+ .plan{padding:23px 20px}.profile{padding:22px 20px}details{margin-inline:18px}
+ #checkout{margin-inline:18px}
+}
+@media(max-width:700px){
+ .wrap{width:min(510px,calc(100% - 32px))}
+ header .wrap{min-height:62px;gap:8px}
+ .brand{font-size:clamp(16px,4.7vw,20px);letter-spacing:-1px;gap:6px}
+ .brand svg{width:clamp(26px,8vw,34px)}
+ nav{gap:4px}nav button,.action{font-size:13px;gap:6px;padding-inline:9px;min-height:40px}
+ #logout{padding-inline:6px}
+ #logout span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+ main{padding:28px 0 50px}h1{margin-bottom:18px}
+ #content{display:flex;flex-direction:column;align-items:stretch;gap:16px}#content>*{width:100%}
+ .side{display:contents}.support{order:3;margin:0}
+ .plan{padding:19px 20px 20px;border-radius:17px}
+ .plan h2{font-size:25px;margin:13px 0 2px}.crown{width:36px;height:36px}
+ .plan .line,.price{padding-top:15px;margin-top:16px}
+ .plan .line strong{font-size:17px}#days{max-width:85px}
+ .avatar{width:47px;font-size:17px}.profile{gap:13px;padding:20px 18px}.profile h2{font-size:19px}#identity{font-size:13px}
+ summary{min-height:68px;gap:12px;font-size:15px}.symbol{width:36px;height:36px}
+ input,select,textarea{font-size:16px}
+ #billing{grid-template-columns:1fr}
+ .primary{width:100%}#checkout{padding:20px 0}
+}
+@media(max-width:365px){.brand{font-size:16px;gap:4px}#resume{padding:8px 5px}.wrap{width:calc(100% - 24px)}.plan{padding:17px}.plan .line{gap:8px}#days{max-width:65px}}
+@media(prefers-reduced-motion:reduce){summary::after{transition:none}}
 </style>
 </head>
 <body>
-<header><div><a class="brand" href="/">komisyon<b>hesap</b></a><button id="logout" type="button">Çıkış yap</button></div></header>
-<main>
-<p class="kicker">Hesabım</p><h1 id="headline">Üyelik kontrol ediliyor…</h1>
-<p id="identity"></p>
-<div class="grid" hidden id="content">
-<section class="card plan">
-<span class="badge">KomisyonHesap Premium</span>
-<h2>Trendyol analizi ve ön muhasebe</h2>
-<div class="price"><strong>1.500 TL</strong><span>/ 365 gün</span></div>
-<small>KDV dahil tek ödeme. Otomatik yenileme yok.</small>
-<ul><li>Trendyol API ile otomatik ürün aktarımı</li><li>Ürün ve sipariş bazında kâr ve zarar</li><li>Komisyon, kargo, KDV farkı ve stopaj</li><li>İadeler, ödemeler ve ön muhasebe</li></ul>
-<a href="/panel" class="button primary" id="resume" hidden>Panelime dön →</a>
-</section>
-<section class="card" id="summary">
-<h2 id="label">Üyelik ödemesi</h2>
-<p class="note" id="state"></p>
-<form id="checkout" hidden>
-<div class="links"><a href="/yasal/onbilgi" target="_blank" rel="noopener">Ön bilgilendirme formu</a><a href="/yasal/mesafeli" target="_blank" rel="noopener">Dijital hizmet satış sözleşmesi</a><a href="/yasal/teslimat" target="_blank" rel="noopener">İade politikası</a></div>
-<label class="accept"><input name="accepted" required type="checkbox"><span>Ön bilgilendirme formunu ve satış sözleşmesini okudum, kabul ediyorum.</span></label>
-<button type="submit" class="primary">Ödemeye geç · 1.500 TL</button>
-<small class="light">Kart bilgilerinizi bir sonraki adımda iyzico üzerinden girebilirsiniz.</small><output></output>
-</form>
-<p><a href="mailto:info@komisyonhesap.com">Destek al</a></p>
-</section>
+<header><div class="wrap">
+ <a class="brand" href="/" aria-label="KomisyonHesap ana sayfa">
+  <svg viewBox="454 368 362 284" overflow="hidden" aria-hidden="true"><image href="/_cdn/static/f17e3d2f-9693-4d7e-9cbe-58c412a0b340-komisyonhesap-logo-original.webp" width="1254" height="1254"/></svg>
+  <span>komisyon<b>hesap</b></span>
+ </a>
+ <nav aria-label="Hesap">
+  <a href="/panel" class="action" id="resume" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Panele dön</a>
+  <button id="logout" type="button" title="Çıkış yap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m0-8h11m-5-5 5 5-5 5"/></svg><span>Çıkış yap</span></button>
+ </nav>
+</div></header>
+<main class="wrap">
+<h1 id="headline" aria-live="polite">Üyelik kontrol ediliyor…</h1>
+<div id="error" role="alert" hidden>Bağlantınızı kontrol edip yeniden deneyin. <a href="/uyelik">Tekrar dene</a></div>
+<div id="content" hidden>
+ <div class="side">
+  <section class="plan" aria-labelledby="plan-name">
+   <div class="plan-head">
+    <span class="crown"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 2 6.5l5.8 4L12 3l4.2 7.5 5.8-4L20 16H4Zm1 4h14"/></svg></span>
+    <span id="status"></span>
+   </div>
+   <h2 id="plan-name">Premium</h2>
+   <p id="term">Yıllık üyelik</p>
+   <div class="line" id="expiry" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18m-13 4h1m3 0h1m3 0h1M8 17h1m3 0h1"/></svg>
+    <div><span>Bitiş tarihi</span><strong id="end"></strong></div>
+    <span id="days"></span>
+   </div>
+   <div id="price" class="price" hidden><strong>1.500 TL / yıl</strong><small>KDV dâhil tek ödeme. Otomatik yenileme yok.</small></div>
+   <p id="state" hidden></p>
+  </section>
+  <a class="card support" href="mailto:info@komisyonhesap.com">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14v-2a9 9 0 0 1 18 0v5c0 3-2 4-5 4h-4"/><rect x="3" y="11" width="4.5" height="7" rx="2"/><rect x="16.5" y="11" width="4.5" height="7" rx="2"/></svg>
+   Destek al
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
+  </a>
+ </div>
+ <section id="settings" class="card" aria-label="Hesap ayarları" hidden>
+  <div class="profile">
+   <span id="initials" class="avatar" aria-hidden="true"></span>
+   <div><h2 id="account-name"></h2><p id="identity"></p></div>
+  </div>
+  <form id="checkout" hidden>
+   <h2 id="label">Üyelik ödemesi</h2>
+   <div class="links">
+    <a href="/yasal/onbilgi" target="_blank" rel="noopener">Ön bilgilendirme formu</a>
+    <a href="/yasal/mesafeli" target="_blank" rel="noopener">Dijital hizmet satış sözleşmesi</a>
+    <a href="/yasal/teslimat" target="_blank" rel="noopener">İade politikası</a>
+   </div>
+   <label class="accept"><input name="accepted" required type="checkbox"><span>Ön bilgilendirme formunu ve satış sözleşmesini okudum, kabul ediyorum.</span></label>
+   <button type="submit" class="primary">Ödemeye geç · 1.500 TL</button>
+   <p class="footnote">Kart bilgilerinizi bir sonraki adımda iyzico’ya girersiniz.</p>
+   <output aria-live="polite"></output>
+  </form>
+  <details id="invoice" name="preferences">
+   <summary><span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21V3Zm4 5h6m-6 4h6"/></svg></span>Fatura bilgileri</summary>
+   <form id="billing">
+    <label class="full">Ad soyad veya fatura unvanı<input name="ad" required maxlength="180" autocomplete="billing name"></label>
+    <label>Fatura e-postası<input name="email" type="email" maxlength="240" autocomplete="billing email"></label>
+    <label>Telefon<input name="tel" type="tel" maxlength="24" autocomplete="billing tel"></label>
+    <label class="full">T.C. kimlik numarası (bireysel)<input name="tc" inputmode="numeric" pattern="[0-9]{11}" maxlength="11" autocomplete="off"></label>
+    <label>Vergi no (kurumsal)<input name="vkn" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" autocomplete="off"></label>
+    <label>Vergi dairesi<input name="vd" maxlength="120"></label>
+    <label>İl<input name="il" maxlength="90" autocomplete="billing address-level1"></label>
+    <label>İlçe<input name="ilce" maxlength="90" autocomplete="billing address-level2"></label>
+    <label class="full">Adres<textarea name="adres" maxlength="500" autocomplete="billing street-address"></textarea></label>
+    <button type="submit" class="primary full">Fatura bilgilerini kaydet</button>
+    <output aria-live="polite"></output>
+   </form>
+  </details>
+  <details name="preferences">
+   <summary><span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></svg></span>Şifre değiştir</summary>
+   <form id="password">
+    <label>Mevcut şifre<input type="password" autocomplete="current-password" name="eskiSifre" required></label>
+    <label>Yeni şifre<input type="password" autocomplete="new-password" name="yeniSifre" minlength="8" required placeholder="En az 8 karakter"></label>
+    <button type="submit" class="primary">Şifreyi güncelle</button><output aria-live="polite"></output>
+   </form>
+  </details>
+  <details name="preferences">
+   <summary><span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5.5V12c0 4 3 7.3 8 10 5-2.7 8-6 8-10V5.5L12 2Zm-3.5 10 2.5 2.5 4.5-5"/></svg></span>Kişisel verilerim</summary>
+   <form id="privacy">
+    <label>Başvuru türü<select name="tip"><option value="erisim">Verilerime erişim</option><option value="duzeltme">Düzeltme</option><option value="silme">Silme talebi</option></select></label>
+    <label>Açıklama<textarea maxlength="3000" name="aciklama"></textarea></label>
+    <button type="submit" class="primary">Başvuruyu ilet</button><output aria-live="polite"></output>
+   </form>
+  </details>
+ </section>
 </div>
-<section class="card" id="settings" hidden>
-<h2>Hesap ayarları</h2>
-<details id="invoice"><summary>Fatura bilgileri</summary>
-<form id="billing">
-<label>Ad soyad veya fatura unvanı<input name="ad" required maxlength="180"></label>
-<label>T.C. kimlik numarası (bireysel)<input name="tc" inputmode="numeric" pattern="[0-9]{11}" maxlength="11"></label>
-<label>Vergi numarası (kurumsal)<input name="vkn" inputmode="numeric" pattern="[0-9]{10}" maxlength="10"></label>
-<label>Vergi dairesi<input name="vd" maxlength="120"></label>
-<label>Telefon<input name="tel" type="tel" maxlength="24"></label>
-<label>İl<input name="il" maxlength="90"></label><label>İlçe<input name="ilce" maxlength="90"></label>
-<label>Adres<textarea name="adres" maxlength="500"></textarea></label>
-<label>Fatura e-postası<input name="email" type="email" maxlength="240"></label>
-<button>Fatura bilgilerini kaydet</button><output></output></form>
-</details>
-<details><summary>Şifremi değiştir</summary><form id="password">
-<label>Mevcut şifre<input type="password" autocomplete="current-password" name="eskiSifre" required></label>
-<label>Yeni şifre<input type="password" autocomplete="new-password" name="yeniSifre" minlength="8" required></label>
-<button>Şifreyi güncelle</button><output></output></form></details>
-<details><summary>Kişisel veri başvurusu</summary><form id="privacy">
-<label>Talep türü<select name="tip"><option value="erisim">Verilerime erişim</option><option value="duzeltme">Düzeltme</option><option value="silme">Silme talebi</option></select></label>
-<label>Açıklama<textarea maxlength="3000" name="aciklama"></textarea></label>
-<button>Başvuruyu ilet</button><output></output></form></details>
-</section>
 </main>
 <script>
 'use strict';
@@ -98,9 +229,12 @@ function form(id,action){
   e.preventDefault();
   const output=el.querySelector('output'),button=el.querySelector('button');
   if(button.disabled)return;
-  button.disabled=true;output.textContent='';
-  try{output.textContent=await action(Object.fromEntries(new FormData(el)))}
-  catch(err){output.textContent=err.message||'Lütfen tekrar deneyin.'}
+  button.disabled=true;output.textContent='';output.removeAttribute('data-ok');
+  try{
+   const result=await action(Object.fromEntries(new FormData(el)));
+   if(!cleared){output.toggleAttribute('data-ok',id!=='checkout'||el.elements.accepted.checked);output.textContent=result}
+  }
+  catch(err){if(!cleared)output.textContent=err.message||'Lütfen tekrar deneyin.'}
   finally{button.disabled=false}
  });
 }
@@ -127,32 +261,64 @@ form('password',async data=>{
 form('billing',async data=>{await api('/api/fatura/kaydet',{fatura:data});return 'Fatura bilgileriniz kaydedildi.'});
 form('privacy',async data=>{const r=await api('/api/member/veri-talebi',data);return 'Başvurunuz alındı. Takip numarası '+r.ticket});
 $('logout').onclick=()=>window.KHMember.logout();
+let cleared=false;
 window.addEventListener('kh-reset',()=>{
-  $('identity').textContent='';$('content').hidden=$('settings').hidden=true;
-  $('headline').textContent='Oturum kontrol ediliyor…';
-  for(const form of document.forms)form.reset();
+ cleared=true;
+ $('content').hidden=$('settings').hidden=$('resume').hidden=$('checkout').hidden=$('error').hidden=true;
+ $('headline').textContent='Oturum kontrol ediliyor…';
+ for(const id of ['identity','account-name','initials','end','days','status','state'])$(id).textContent='';
+ for(const el of document.forms)el.reset();
+ for(const out of document.querySelectorAll('output'))out.textContent='';
 });
+function showMembership(user){
+ const paid=user.panelAccess===true;
+ const name=String(user.ad||'').trim();
+ const words=name.split(/\s+/);
+ $('account-name').textContent=name||'Hesabım';
+ $('identity').textContent=user.email||'';
+ $('initials').textContent=(name?(Array.from(words[0])[0]+(words.length>1?Array.from(words.at(-1))[0]:'')):'KH').toLocaleUpperCase('tr-TR');
+ const end=user.uyelikBitis?new Date(user.uyelikBitis):null;
+ const validEnd=end&&Number.isFinite(end.getTime());
+ const expired=validEnd&&end.getTime()<=Date.now();
+ const failed=new URLSearchParams(location.search).get('durum')==='basarisiz';
+ $('headline').textContent=paid?'Hesabım ve Üyelik':'Üyelik ve ödeme';
+ document.title=$('headline').textContent+' | KomisyonHesap';
+ $('status').textContent=paid?'Aktif':expired?'Süresi doldu':'Ödeme bekliyor';
+ $('status').toggleAttribute('data-due',!paid);
+ $('checkout').hidden=$('price').hidden=$('state').hidden=paid;
+ $('resume').hidden=!paid;
+ $('expiry').hidden=!(paid&&validEnd);
+ if(paid&&validEnd){
+  $('end').textContent=end.toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Istanbul'});
+  const remaining=Math.ceil((end.getTime()-Date.now())/86400000);
+  $('days').textContent=remaining>0?remaining+' gün kaldı':'';
+ }
+ if(!paid){
+  $('term').textContent='Trendyol kâr analizi ve ön muhasebe';
+  $('label').textContent=expired?'Üyeliğini yenile':'Üyeliğini etkinleştir';
+  $('state').textContent=failed?'Ödeme tamamlanamadı. Tekrar deneyebilir veya destek alabilirsin.':'Ödeme onaylandığında Trendyol mağazanı bağlayabilirsin.';
+  if(failed)$('state').setAttribute('role','alert');
+ }
+ for(const [k,v] of Object.entries(user.fatura||{})){
+  const el=$('billing').elements.namedItem(k);
+  if(el&&typeof v==='string')el.value=v;
+ }
+ if(new URLSearchParams(location.search).get('sifre')==='guncellendi'){
+  $('password').closest('details').open=true;
+  const out=$('password').querySelector('output');
+  out.setAttribute('data-ok','');out.textContent='Şifreniz güncellendi.';
+  history.replaceState(null,'','/uyelik');
+ }
+ $('content').hidden=$('settings').hidden=false;
+}
 (async()=>{
  try{
   const {user}=await api('/api/member/oturum');
-  const paid=user.panelAccess===true;
-  $('identity').textContent=user.ad+' · '+user.email;
-  $('headline').textContent=paid?'Premium üyeliğin aktif':'Üyelik ve ödeme';
-  $('label').textContent=paid?'Üyelik bilgileri':'Sipariş özeti';
-  const end=user.uyelikBitis?new Date(user.uyelikBitis).toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'}):'';
-  $('state').textContent=paid?'Panel erişimin '+end+' tarihine kadar geçerli.':(end?'Üyeliğin sona erdi. ':'')+'Ödemen doğrulandıktan sonra Trendyol mağazanı bağlayabilirsin.';
-  if(!paid&&location.search.includes('durum=basarisiz'))$('state').textContent='Ödemen tamamlanamadı. Tekrar deneyebilir veya destek alabilirsin.';
-  $('checkout').hidden=paid;$('resume').hidden=!paid;
-  for(const [k,v] of Object.entries(user.fatura||{})){
-   const el=$('billing').elements.namedItem(k);
-   if(el&&typeof v==='string')el.value=v;
-  }
-  if(new URLSearchParams(location.search).get('sifre')==='guncellendi'){
-    $('password').closest('details').open=true;
-    $('password').querySelector('output').textContent='Şifreniz güncellendi.';
-    history.replaceState(null,'','/uyelik');
-  }
-  $('content').hidden=$('settings').hidden=false;
- }catch{$('headline').textContent='Üyelik bilgileri alınamadı.';$('identity').textContent='Sayfayı yenileyip tekrar deneyin.'}
+  if(!cleared)showMembership(user);
+ }catch{
+  if(cleared)return;
+  $('headline').textContent='Üyelik bilgileri alınamadı.';
+  $('error').hidden=false;
+ }
 })();
 </script></body></html>
