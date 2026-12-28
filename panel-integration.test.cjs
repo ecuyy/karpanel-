@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
-const {app}=require('./test-server.cjs');
+const {app,checkoutBuyer}=require('./test-server.cjs');
 const {UPSTREAM}=require('./customer-panel');
 const user={ad:'Example Test',email:'member@example.invalid',sifre:'sample-password',termsVersion:'2026-12-28'};
 const headers=r=>({cookie:r.headers['Set-Cookie'].split(';')[0],host:'komisyonhesap.com',origin:'https://komisyonhesap.com','content-type':'application/json'});
@@ -31,7 +31,7 @@ test('first registration, verified payment, private bridge, page refresh, logout
  assert.equal((await a.request('/api/member/odeme-onay',{version:user.termsVersion},h)).status,200);
  const order=await a.request('/odeme?devam=1',undefined,h);
  assert.equal(order.status,200);assert.match(order.body,/iyzipay-checkout-form/);
- assert.equal((await a.request('/api/odeme-token',{},h)).status,200);assert.equal(calls,0);
+ assert.equal((await a.request('/api/odeme-token',checkoutBuyer,h)).status,200);assert.equal(calls,0);
  assert.equal((await a.request('/_api/connection',undefined,h)).status,403);
  const cb=await a.request('/api/odeme-callback','token=test-checkout-token');
  assert.match(cb.body,/odeme=basarili/);
@@ -71,5 +71,59 @@ test('the logo and back button return to an allowed panel section and preserve i
 test('anonymous brand and membership pages have working JavaScript and every published document is valid JSON',async()=>{
  const home=fs.readFileSync(__dirname+'/karpanel.html','utf8');
  for(const tag of home.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g))JSON.parse(tag[1]);
- for(const source of [home,fs.readFileSync(__dirname+'/member-page.html','utf8')])for(const tag of source.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(tag[1]);
+ for(const source of [home,fs.readFileSync(__dirname+'/member-page.html','utf8'),fs.readFileSync(__dirname+'/checkout-page.html','utf8')])for(const tag of source.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(tag[1]);
+});
+test('new and returning unpaid members supply missing details before the provider can be called',async()=>{
+ for(const returning of [false,true]){
+  const a=await app();
+  let h=headers(await a.request('/api/kayit',user));
+  if(returning){
+   await a.request('/api/member/cikis',{},h);
+   h=headers(await a.request('/api/giris',{email:user.email,sifre:user.sifre}));
+  }
+  assert.equal((await a.request('/panel',undefined,h)).headers.Location,'/odeme');
+  assert.equal((await a.request('/_api/connection',undefined,h)).status,403);
+  assert.equal((await a.request('/api/odeme-token',checkoutBuyer,h)).status,400);
+  await a.request('/api/member/odeme-onay',{version:user.termsVersion},h);
+  const form=await a.request('/odeme?devam=1',undefined,h);
+  assert.equal(form.status,200);
+  for(const key of Object.keys(checkoutBuyer))assert(form.body.includes('name="'+key+'"'));
+  for(const invalid of [{ad:'Mağaza'},{faturaTc:''},{faturaTc:'11111111110'},{faturaTel:'05000000000'},{faturaTel:'123'},{faturaIl:' '},{faturaAdres:''}]){
+   assert.equal((await a.request('/api/odeme-token',{...checkoutBuyer,...invalid},h)).status,422);
+  }
+  assert.equal(a.getInitialization(),undefined);
+  assert.equal((await a.request('/api/odeme-token',{...checkoutBuyer,email:'someone@example.invalid'},h)).status,403);
+  const url='https://api.iyzipay.com/checkoutform/test';
+  a.setInitializationReply({status:'success',paymentPageUrl:url,token:'test-checkout-token'});
+  const r=await a.request('/api/odeme-token',checkoutBuyer,h);
+  assert.equal(r.status,200);assert.deepEqual(JSON.parse(r.body),{paymentPageUrl:url});
+  const b=a.getInitialization();
+  assert.equal(b.buyer.email,user.email);assert.equal(b.buyer.gsmNumber,'+905350000000');
+  assert.equal(b.buyer.identityNumber,checkoutBuyer.faturaTc);assert.equal(b.buyer.city,checkoutBuyer.faturaIl);
+  assert.equal(b.billingAddress.address,checkoutBuyer.faturaAdres);assert.equal(b.price,'1500.00');assert.equal(b.currency,'TRY');
+  assert.equal(b.callbackUrl,'https://komisyonhesap.com/api/odeme-callback');
+  assert(!JSON.stringify(a.db.stores).includes(checkoutBuyer.faturaTc));
+  assert.equal((await a.request('/_api/connection',undefined,h)).status,403);
+  a.setPayment({paymentStatus:returning?'SUCCESS':'FAILURE'});
+  const cb=await a.request('/api/odeme-callback','token=test-checkout-token');
+  assert.match(cb.body,returning?/odeme=basarili/:/odeme=basarisiz/);
+  assert.equal(JSON.parse((await a.request('/api/member/oturum',undefined,h)).body).user.panelAccess,returning);
+  if(!returning)assert.equal((await a.request('/panel',undefined,h)).headers.Location,'/odeme');
+  else assert.equal((await a.request('/odeme',undefined,h)).headers.Location,'/panel');
+ }
+});
+test('unavailable checkout and expired consent leave the account unpaid and retryable',async()=>{
+ const a=await app(),h=headers(await a.request('/api/kayit',user));
+ await a.request('/api/member/odeme-onay',{version:user.termsVersion},h);
+ for(const result of [{status:'failure'},{status:'success',token:'test'},{status:'success',token:'test',paymentPageUrl:'https://example.invalid/'}]){
+  a.setInitializationReply(result);
+  assert.equal((await a.request('/api/odeme-token',checkoutBuyer,h)).status,502);
+ }
+ assert.equal((a.db.stores.pendingPayments||[]).length,0);
+ a.setInitializationReply({status:'success',token:'test',checkoutFormContent:Buffer.from('<div>Test form</div>').toString('base64')});
+ assert.equal(JSON.parse((await a.request('/api/odeme-token',checkoutBuyer,h)).body).checkoutFormContent,'<div>Test form</div>');
+ a.db.stores.users[0].checkoutConsent.acceptedAt=new Date(Date.now()-31*60000);
+ assert.equal((await a.request('/api/odeme-token',checkoutBuyer,h)).status,400);
+ assert.equal((await a.request('/odeme?devam=1',undefined,h)).headers.Location,'/odeme');
+ assert.equal(a.db.stores.users[0].premium,false);
 });

@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), vm = require('node:vm');
-const { app } = require('./test-server.cjs');
+const { app, checkoutBuyer } = require('./test-server.cjs');
 const route = '/api/member/satin-alma-olcumu';
 const parse = r => JSON.parse(r.body);
 async function account() {
@@ -11,7 +11,7 @@ async function account() {
 }
 async function pay(a, headers) {
   await a.request('/api/member/odeme-onay', { version: '2026-12-28' }, headers);
-  await a.request('/api/odeme-token', {}, headers);
+  await a.request('/api/odeme-token', checkoutBuyer, headers);
   a.setPayment({ paidPrice: '1600.00', installment: 3 });
   await a.request('/api/odeme-callback', 'token=test-checkout-token');
 }

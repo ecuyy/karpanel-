@@ -75,7 +75,7 @@
       if(state.active!==true){leave('/');return}
       if(state.view!==expected){leave('/panel');return}
       if(area==='panel'&&!state.panelAccess){leave('/odeme');return}
-      if(area==='billing'&&state.panelAccess&&location.pathname==='/odeme'){leave('/panel');return}
+      if((area==='billing'||area==='checkout')&&state.panelAccess&&location.pathname==='/odeme'){leave('/panel');return}
       if(!document.hidden)unlock();
     }catch{
       if(ticket!==seq||leaving||signingOut)return;

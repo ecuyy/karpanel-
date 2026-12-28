@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), vm = require('node:vm');
-const { app, memory } = require('./test-server.cjs');
+const { app, memory, checkoutBuyer } = require('./test-server.cjs');
 const security = require('./member-security');
 const account = (email = 'owner@example.invalid') => ({ ad: 'Test Account', email, sifre: 'test-password-123', termsVersion: '2026-12-28' });
 const cookieOf = response => ({ cookie: response.headers['Set-Cookie'].split(';')[0], host: 'komisyonhesap.com' });
@@ -81,10 +81,10 @@ test('data requests are authenticated and admin deletion removes linked products
 });
 test('payment is bound to its authenticated owner, legal acceptance, amount and provider token', async () => {
   const a = await app(), login = await signup(a), headers = cookieOf(login);
-  assert.equal((await a.request('/api/odeme-token', {}, headers)).status, 400);
+  assert.equal((await a.request('/api/odeme-token', checkoutBuyer, headers)).status, 400);
   assert.equal((await a.request('/api/member/odeme-onay', { version: 'old' }, headers)).status, 400);
   assert.equal((await a.request('/api/member/odeme-onay', { version: '2026-12-28' }, headers)).status, 200);
-  assert.equal((await a.request('/api/odeme-token', {}, headers)).status, 200);
+  assert.equal((await a.request('/api/odeme-token', checkoutBuyer, headers)).status, 200);
   assert.equal(a.db.stores.pendingPayments[0].email, account().email);
   const paid = await a.request('/api/odeme-callback?email=other@example.invalid', 'token=test-checkout-token');
   assert.equal(paid.status, 200); assert.equal(a.db.stores.users[0].premium, true);
@@ -97,7 +97,7 @@ test('payment is bound to its authenticated owner, legal acceptance, amount and 
 test('a successful-looking payment with the wrong amount cannot activate premium', async () => {
   const a = await app(), login = await signup(a), headers = cookieOf(login);
   await a.request('/api/member/odeme-onay', { version: '2026-12-28' }, headers);
-  await a.request('/api/odeme-token', {}, headers); a.setPayment({ paidPrice: '1.00' });
+  await a.request('/api/odeme-token', checkoutBuyer, headers); a.setPayment({ paidPrice: '1.00' });
   await a.request('/api/odeme-callback', 'token=test-checkout-token');
   assert.equal(a.db.stores.users[0].premium, false);
 });
@@ -130,7 +130,7 @@ test('password reset tokens expire, are single-use, and never remain as plaintex
 test('verified installment payments retain the agreed basket price and actual charged total', async () => {
   const a = await app(), login = await signup(a), headers = cookieOf(login);
   await a.request('/api/member/odeme-onay', { version: '2026-12-28' }, headers);
-  await a.request('/api/odeme-token', {}, headers); a.setPayment({ price: '1500.00', paidPrice: '1600.00', installment: 3 });
+  await a.request('/api/odeme-token', checkoutBuyer, headers); a.setPayment({ price: '1500.00', paidPrice: '1600.00', installment: 3 });
   await a.request('/api/odeme-callback', 'token=test-checkout-token');
   assert.equal(a.db.stores.users[0].premium, true); assert.equal(a.db.stores.paymentReceipts[0].total, 1500); assert.equal(a.db.stores.paymentReceipts[0].paidTotal, 1600);
 });

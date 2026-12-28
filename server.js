@@ -203,6 +203,7 @@ const customerPanel = require('./customer-panel').createCustomerPanel({
   getDb: () => db, members, fetchImpl: fetch, enabled: process.env.KH_API_PANEL_ENABLED !== 'false'
 });
 const membershipPage = fs.readFileSync(path.join(__dirname, 'member-page.html'), 'utf8');
+const checkoutPage = fs.readFileSync(path.join(__dirname, 'checkout-page.html'), 'utf8');
 
 // MongoDB bağlantısı. SEO sayfaları ilk deploy isteğinde boş dönmesin diye
 // bağlantı sözünü saklıyor ve yalnızca veri gereken public rotalarda kısa süre bekliyoruz.
@@ -710,34 +711,33 @@ const server = http.createServer(async (req, res) => {
   // ── iyzico Checkout Form Token Al ──
   if (parsed.pathname === '/api/odeme-token' && req.method === 'POST') {
     const body = await getBody(req);
-    const { email, ad } = body;
-    if (!db) { res.writeHead(500); res.end(JSON.stringify({ error: 'DB bağlantısı yok' })); return; }
-    const user = await db.collection('users').findOne({ email });
-    if (!user) { res.writeHead(404); res.end(JSON.stringify({ error: 'Kullanıcı bulunamadı' })); return; }
-
-    const reqProto = (req.headers['x-forwarded-proto'] || '').split(',')[0].trim() || 'https';
-    const reqHost = req.headers.host;
-    const baseUrl = (reqHost ? reqProto + '://' + reqHost : null) || process.env.BASE_URL || process.env.RENDER_EXTERNAL_URL || 'https://komisyonhesap.com';
-    const callbackUrl = baseUrl + '/api/odeme-callback';
-    const { faturaAd, faturaTc, faturaVkn, faturaVd, faturaTel, faturaIl, faturaIlce, faturaAdres, faturaEmail } = body;
-    // Fatura bilgilerini DB'ye kaydet
-    if (faturaAd && faturaTc) {
-      await db.collection('users').updateOne({ email }, { $set: {
-        fatura: { ad: faturaAd, tc: faturaTc, vkn: faturaVkn||'', vd: faturaVd||'', tel: faturaTel||'', il: faturaIl, ilce: faturaIlce, adres: faturaAdres, email: faturaEmail || email }
-      }});
+    const user = req.member;
+    const email = user.email;
+    const field = val => typeof val === 'string' ? val.trim().replace(/\s+/g,' ') : '';
+    const ad = field(body.ad);
+    const adParts = ad.split(' ');
+    const lastName = adParts.pop();
+    const firstName = adParts.join(' ');
+    const identityNumber = field(body.faturaTc);
+    const phone = field(body.faturaTel).replace(/[\s()-]/g,'').replace(/^(?:\+?90|0)/,'');
+    const buyerCity = field(body.faturaIl);
+    const buyerAddress = field(body.faturaAdres);
+    if (!firstName || !lastName || ad.length > 100) {
+      jsonResponse(res,422,{error:'Alıcının adını ve soyadını birlikte girin.'});return;
     }
-    const adParts = (ad || user.ad || 'Kullanici Kullanici').split(' ');
-    const firstName = adParts[0] || 'Kullanici';
-    const lastName = adParts.slice(1).join(' ') || 'Kullanici';
-
-    // Gerçek fatura bilgilerini kullan (yoksa güvenli varsayılan)
-    const onlyDigits = s => String(s || '').replace(/\D/g, '');
-    const tcDigits = onlyDigits(faturaTc);
-    const identityNumber = tcDigits.length === 11 ? tcDigits : '11111111110';
-    const telDigits = onlyDigits(faturaTel);
-    const gsmNumber = telDigits.length >= 10 ? '+90' + telDigits.slice(-10) : '+905000000000';
-    const buyerCity = faturaIl || 'Istanbul';
-    const buyerAddress = (faturaAdres && faturaAdres.length > 4) ? faturaAdres : 'Turkiye';
+    if (!/^[1-9]\d{10}$/.test(identityNumber) || identityNumber==='11111111110') {
+      jsonResponse(res,422,{error:'11 haneli T.C. kimlik numaranızı kontrol edin.'});return;
+    }
+    if (!/^5\d{9}$/.test(phone) || phone==='5000000000') {
+      jsonResponse(res,422,{error:'Cep telefonu numaranızı kontrol edin.'});return;
+    }
+    if (!buyerCity || buyerCity.length>90 || buyerAddress.length<5 || buyerAddress.length>500) {
+      jsonResponse(res,422,{error:'İl ve açık adres bilgilerinizi kontrol edin.'});return;
+    }
+    const ip = field(req.headers['x-forwarded-for']).split(',')[0].trim() || req.socket.remoteAddress;
+    if (!ip) {jsonResponse(res,503,{error:'Bağlantı doğrulanamadı. Lütfen tekrar deneyin.'});return;}
+    const gsmNumber = '+90'+phone;
+    const callbackUrl = 'https://komisyonhesap.com/api/odeme-callback';
 
     const request = {
       locale: 'tr',
@@ -757,17 +757,15 @@ const server = http.createServer(async (req, res) => {
         email: email,
         identityNumber: identityNumber,
         registrationAddress: buyerAddress,
-        ip: (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '85.34.78.112').split(',')[0].trim().substring(0, 50),
+        ip,
         city: buyerCity,
-        country: 'Turkey',
-        zipCode: '34000'
+        country: 'Turkey'
       },
       billingAddress: {
-        contactName: (faturaAd || ad || user.ad || 'Kullanici'),
+        contactName: field(user.fatura?.ad) || ad,
         city: buyerCity,
         country: 'Turkey',
-        address: buyerAddress,
-        zipCode: '34000'
+        address: buyerAddress
       },
       basketItems: [
         {
@@ -781,19 +779,29 @@ const server = http.createServer(async (req, res) => {
     };
 
     iyzipay.checkoutFormInitialize.create(request, async function(err, result) {
-      if (err) {
-        console.error('iyzico hata:', err);
-        res.writeHead(500); res.end(JSON.stringify({ error: 'iyzico bağlantı hatası: ' + err.message }));
-        return;
+      const fail = () => jsonResponse(res,502,{error:'iyzico ödeme ekranı hazırlanamadı. Bilgilerinizi kontrol edip tekrar deneyin.'});
+      if (err || result?.status!=='success' || typeof result.token!=='string' || !result.token || result.token.length>1024) {
+        console.error('iyzico ödeme formu hazırlanamadı');
+        fail();return;
       }
-      if (result?.status === 'success' && typeof result.token === 'string') {
+      let page;
+      if (result.paymentPageUrl) {
         try {
-          await db.collection('pendingPayments').updateOne({ _id: crypto.createHash('sha256').update(result.token).digest('hex') }, { $setOnInsert: { email, conversationId: request.conversationId, basketId: request.basketId, total: 1500, currency: 'TRY', legalVersion: legal.VERSION, createdAt: new Date(), processed: false } }, { upsert: true });
-        } catch (e) { jsonResponse(res, 503, { error: 'Ödeme kaydı hazırlanamadı. Lütfen yeniden deneyin.' }); return; }
+          const url = new URL(result.paymentPageUrl);
+          if (url.protocol!=='https:' || url.username || url.password || !/(^|\.)(iyzipay|iyzico)\.com$/i.test(url.hostname)) throw Error();
+          page = {paymentPageUrl:url.href};
+        } catch {fail();return;}
+      } else {
+        let html = typeof result.checkoutFormContent==='string' ? result.checkoutFormContent.trim() : '';
+        if (html && !html.startsWith('<')) html=Buffer.from(html,'base64').toString('utf8').trim();
+        if (!html.startsWith('<')) {fail();return;}
+        page = {checkoutFormContent:html};
       }
-      console.log('iyzico ödeme formu durumu:', result?.status);
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify(result));
+      try {
+        await db.collection('pendingPayments').updateOne({ _id: crypto.createHash('sha256').update(result.token).digest('hex') }, { $setOnInsert: { email, conversationId: request.conversationId, basketId: request.basketId, total: 1500, currency: 'TRY', legalVersion: legal.VERSION, createdAt: new Date(), processed: false } }, { upsert: true });
+      } catch (e) { jsonResponse(res, 503, { error: 'Ödeme kaydı hazırlanamadı. Lütfen yeniden deneyin.' }); return; }
+      console.log('iyzico ödeme formu durumu: success');
+      jsonResponse(res,200,page);
     });
     return;
   }
@@ -818,14 +826,14 @@ const server = http.createServer(async (req, res) => {
     const email = pending.email;
     if (pending.processed) { res.writeHead(303, { Location: '/?odeme=basarili', 'Cache-Control': 'no-store' }); res.end(); return; }
     iyzipay.checkoutForm.retrieve({ locale: 'tr', conversationId: pending.conversationId, token }, async function(err, result) {
-      if (err) {
-        console.error('iyzico callback hata:', err);
+      if (err || !result) {
+        console.error('iyzico sonucu alınamadı');
         const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><script>window.location.href='https://komisyonhesap.com?odeme=hata';<\/script></head><body></body></html>`;
         res.writeHead(200, { 'Content-Type': 'text/html' });
         res.end(html); return;
       }
       console.log('iyzico ödeme sonucu:', result?.paymentStatus);
-      const basarili = result.status === 'success' && result.paymentStatus === 'SUCCESS' && Number(result.price) === pending.total && Number(result.paidPrice) >= pending.total && result.currency === pending.currency && result.basketId === pending.basketId && typeof result.paymentId === 'string';
+      const basarili = result.status === 'success' && result.paymentStatus === 'SUCCESS' && Number(result.price) === pending.total && Number(result.paidPrice) >= pending.total && result.currency === pending.currency && result.basketId === pending.basketId && typeof result.paymentId === 'string' && result.paymentId.trim() !== '';
       if (basarili && email && db) {
         const now = new Date(), end = new Date(now.getTime()+365*86400000);
         await db.collection('paymentReceipts').updateOne({ _id: result.paymentId }, { $setOnInsert: { email, paidAt: now, expiresAt: end, total: pending.total, paidTotal: Number(result.paidPrice), currency: pending.currency, legalVersion: pending.legalVersion } }, { upsert: true });
@@ -1425,175 +1433,13 @@ async function sifirla(){
     res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: true })); return;
   }
 
-  // Admin sayfası
-  // ── /odeme sayfası ──
+  // Only authenticated members with current checkout consent reach this step.
   if (parsed.pathname === '/odeme') {
-    const email = parsed.query.email || '';
-    const odemeHtml = `<!DOCTYPE html>
-<html lang="tr">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/svg+xml" sizes="any" href="/assets/panel-icon-v1.svg">
-<title>Güvenli Ödeme | komisyonhesap</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-<style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'Inter',system-ui,sans-serif;background:linear-gradient(160deg,#F8F9FA 0%,#F1F3F5 100%);min-height:100vh;display:flex;flex-direction:column}
-header{background:#fff;border-bottom:1px solid #E5E7EB;padding:0 2rem;height:64px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10;box-shadow:0 1px 8px rgba(0,0,0,.06)}
-.logo{font-size:18px;font-weight:900;color:#111;text-decoration:none}
-.logo em{color:#F27A1A;font-style:normal}
-.back-btn{display:flex;align-items:center;gap:6px;color:#6B7280;font-size:13px;font-weight:600;cursor:pointer;border:none;background:rgba(0,0,0,.04);font-family:inherit;text-decoration:none;transition:.15s;padding:8px 14px;border-radius:8px}
-.back-btn:hover{background:rgba(0,0,0,.08);color:#111}
-.secure-badge{display:flex;align-items:center;gap:6px;font-size:12px;color:#6B7280;background:#F0FDF4;padding:6px 12px;border-radius:8px;border:1px solid #D1FAE5}
-.main{flex:1;display:grid;grid-template-columns:380px 1fr;gap:2rem;max-width:980px;margin:2rem auto;padding:0 1.5rem;width:100%;align-items:start}
-/* Sol panel */
-.left{display:flex;flex-direction:column;gap:1rem}
-.plan-card{background:#fff;border:1.5px solid #E5E7EB;border-radius:20px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.06)}
-.plan-top{background:linear-gradient(135deg,#1A1A2E,#16213E);padding:1.5rem;position:relative;overflow:hidden}
-.plan-top::before{content:'';position:absolute;top:-30px;right:-30px;width:120px;height:120px;background:radial-gradient(circle,rgba(242,122,26,.25),transparent 70%)}
-.plan-badge{display:inline-flex;align-items:center;gap:5px;background:rgba(242,122,26,.15);border:1px solid rgba(242,122,26,.3);color:#F27A1A;font-size:10px;font-weight:800;padding:3px 10px;border-radius:20px;margin-bottom:10px;letter-spacing:.05em}
-.plan-name{font-size:17px;font-weight:900;color:#fff;margin-bottom:4px}
-.plan-price{font-size:38px;font-weight:900;color:#fff;letter-spacing:-1px;line-height:1}
-.plan-period{font-size:12px;color:rgba(255,255,255,.4);margin-top:4px}
-.plan-body{padding:1.25rem}
-.feature{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #F3F4F6;font-size:13px;color:#374151}
-.feature:last-child{border-bottom:none}
-.feature-icon{width:20px;height:20px;background:#ECFDF5;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;color:#059669;font-weight:900;flex-shrink:0}
-.trust-card{background:#fff;border:1.5px solid #E5E7EB;border-radius:16px;padding:1.25rem;box-shadow:0 2px 8px rgba(0,0,0,.04)}
-.trust-item{display:flex;align-items:center;gap:10px;padding:8px 0;font-size:12px;color:#6B7280;border-bottom:1px solid #F9FAFB}
-.trust-item:last-child{border-bottom:none}
-.trust-icon{font-size:16px;flex-shrink:0}
-/* Sağ panel */
-.right{}
-.checkout-card{background:#fff;border:1.5px solid #E5E7EB;border-radius:20px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,.08)}
-.checkout-header{padding:1.25rem 1.5rem;border-bottom:1px solid #F3F4F6;display:flex;align-items:center;justify-content:space-between;background:#FAFAFA}
-.checkout-title{font-size:14px;font-weight:700;color:#374151;display:flex;align-items:center;gap:6px}
-.checkout-amount{font-size:16px;font-weight:900;color:#F27A1A}
-#iyzipay-checkout-form iframe{width:100%!important;border:none!important}
-.loading-state{padding:4rem 2rem;text-align:center;color:#9CA3AF}
-.loading-spinner{width:36px;height:36px;border:3px solid #F3F4F6;border-top-color:#F27A1A;border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 1rem}
-.error-state{padding:2rem;text-align:center;color:#EF4444;font-size:14px}
-@keyframes spin{to{transform:rotate(360deg)}}
-@media(max-width:760px){.main{grid-template-columns:1fr}.left{order:2}}
-</style>
-</head>
-<body>
-<header>
-  <a href="javascript:history.back()" class="back-btn">← Geri Dön</a>
-  <a href="https://komisyonhesap.com" class="logo">komisyon<em>hesap</em></a>
-  <div class="secure-badge">🔒 HTTPS bağlantısı</div>
-</header>
-
-<div class="main">
-  <!-- Sol: Plan Bilgisi -->
-  <div class="left">
-    <div class="plan-card">
-      <div class="plan-top">
-        <div class="plan-badge">💎 PREMIUM PLAN</div>
-        <div class="plan-name">komisyonhesap Premium</div>
-        <div class="plan-price">₺1.500</div>
-        <div class="plan-period">/ yıl · KDV dahil · = günde ₺4,10</div>
-      </div>
-      <div class="plan-body">
-        <div class="feature"><div class="feature-icon">✓</div>Trendyol API ile otomatik ürün aktarımı</div>
-        <div class="feature"><div class="feature-icon">✓</div>Komisyon + KDV + Stopaj analizi</div>
-        <div class="feature"><div class="feature-icon">✓</div>Ürün görselleri otomatik</div>
-        <div class="feature"><div class="feature-icon">✓</div>Ürün kârlılığı ve ön muhasebe</div>
-        <div class="feature"><div class="feature-icon">✓</div>Kargo ve hizmet bedeli takibi</div>
-        <div class="feature"><div class="feature-icon">✓</div>1 yıl tüm güncellemeler ücretsiz</div>
-      </div>
-    </div>
-    <div class="trust-card">
-      <div class="trust-item"><span class="trust-icon">🔒</span> HTTPS üzerinden şifreli bağlantı</div>
-      <div class="trust-item"><span class="trust-icon">🛡️</span> iyzico lisanslı ödeme altyapısı</div>
-      <div class="trust-item"><span class="trust-icon">⚡</span> Ödeme onaylanır onaylanmaz aktif</div>
-      <div class="trust-item"><span class="trust-icon">📧</span> Destek: info@komisyonhesap.com</div>
-    </div>
-  </div>
-
-  <!-- Sağ: iyzico Formu -->
-  <div class="right">
-    <div class="checkout-card">
-      <div class="checkout-header">
-        <span class="checkout-title">🔒 Güvenli Ödeme</span>
-        <span class="checkout-amount">₺1.500,00</span>
-      </div>
-      <div id="iyzipay-checkout-form">
-        <div class="loading-state">
-          <div class="loading-spinner"></div>
-          <div style="font-size:14px;font-weight:600;margin-bottom:4px">Ödeme formu hazırlanıyor</div>
-          <div style="font-size:12px">Lütfen bekleyin...</div>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<scr` + 'ipt>' + `
-
-
-async function odemeSayfasiYukle(){
-  try{
-    const current=await fetch('/api/member/oturum',{cache:'no-store'});
-    if(!current.ok){location.replace('/?panel=api');return;}
-    const {user}=await current.json();
-    if(user.panelAccess){location.replace('/panel');return;}
-    const email=user.email,faturaData=user.fatura||{};
-    const r = await fetch('/api/odeme-token', {
-      method: 'POST',
-      headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({
-        email: email,
-        ad: faturaData.ad || '',
-        faturaAd: faturaData.ad || '',
-        faturaTc: faturaData.tc || '',
-        faturaVkn: faturaData.vkn || '',
-        faturaVd: faturaData.vd || '',
-        faturaTel: faturaData.tel || '',
-        faturaIl: faturaData.il || '',
-        faturaIlce: faturaData.ilce || '',
-        faturaAdres: faturaData.adres || '',
-        faturaEmail: faturaData.email || email
-      })
-    });
-    const d = await r.json();
-    if(d.paymentPageUrl){ window.location.href = d.paymentPageUrl; return; }
-    if(!d.checkoutFormContent) throw new Error(d.errorMessage || d.error || 'Token alinamadi');
-    const container = document.getElementById('iyzipay-checkout-form');
-    container.innerHTML = d.checkoutFormContent;
-    // innerHTML ile eklenen <script> etiketleri calismaz; yeniden olusturarak calistir
-    var _scr = container.querySelectorAll('script');
-    for(var i=0;i<_scr.length;i++){
-      var old=_scr[i], s=document.createElement('script');
-      if(old.src) s.src=old.src; else s.textContent=old.textContent;
-      old.parentNode.replaceChild(s, old);
-    }
-  } catch(e){
-    document.getElementById('iyzipay-checkout-form').innerHTML =
-      '<div class="error-state">❌ ' + e.message + '<br><br><button onclick="odemeSayfasiYukle()" style="padding:10px 20px;background:#F27A1A;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:700">Tekrar Dene</button></div>';
-  }
-}
-
-window.iyziEventSubscribe = function(e){
-  if(e && e.status === 'success'){
-
-    window.location.href = 'https://komisyonhesap.com?odeme=basarili';
-  } else if(e && e.status === 'failure'){
-    window.location.href = 'https://komisyonhesap.com?odeme=basarisiz';
-  }
-};
-
-odemeSayfasiYukle();
-` + '</scr' + `ipt>
-</body>
-</html>`;
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(req.method==='HEAD'?undefined:odemeHtml.replace('<head>','<head><script src="/member-session.js" data-private="checkout" data-view="'+members.viewId(req)+'"></script>'));
+    res.writeHead(200, {'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','X-Frame-Options':'DENY'});
+    res.end(req.method==='HEAD' ? undefined : checkoutPage.replace('__MEMBER_VIEW__',members.viewId(req)));
     return;
   }
 
-  // ── Avantajlı Etiket Analiz Sayfası ──
   if (parsed.pathname === '/admin' || parsed.pathname === '/admin/login' || parsed.pathname === '/panel-giris') {
     const adminHtml = `<!DOCTYPE html>
 <html lang="tr">
