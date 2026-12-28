@@ -1434,6 +1434,7 @@ async function sifirla(){
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/svg+xml" sizes="any" href="/assets/panel-icon-v1.svg">
 <title>Güvenli Ödeme | komisyonhesap</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 <style>

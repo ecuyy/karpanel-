@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <title>KomisyonHesap</title>
+  <rect width="96" height="96" rx="20" fill="#10213b"/>
+  <path fill="#fff" d="M10 24q0-6 6-6h8v13H10zm0 11h14v12H10zm18-17h8q6 0 6 6v18L28 56zm0 43 24-23h13L51 52l4 1 14-14-14 19-10-2-17 16z"/>
+  <path fill="#ff8123" d="M10 51h14v12H10zm0 16h14v11h-8q-6 0-6-6zm18 11 14-14v14zm18 0V63l10 1v14zm13-17 8-8 20 25H72zM53 57l24-29-5-4 15-3-1 15-5-4-23 26z"/>
+</svg>

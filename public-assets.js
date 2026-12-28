@@ -29,6 +29,7 @@ function createPublicAssets(root) {
     add(Buffer.from(item.content, item.encoding), item.extension, item.type);
   }
   let html = fs.readFileSync(path.join(root, 'karpanel.html'), 'utf8');
+  assets.set('/assets/panel-icon-v1.svg', resource(fs.readFileSync(path.join(root, 'panel-icon.svg')), 'image/svg+xml', 'public, max-age=86400'));
   const preloadHeaders = [];
   // The member dashboard has its own assets and never runs inside this document.
   html = html.replace(/<style>([\s\S]*?)<\/style>/g, (tag,css) => {

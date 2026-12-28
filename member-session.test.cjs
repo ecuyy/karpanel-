@@ -60,11 +60,16 @@ test('session guard runs on all private pages, revokes the internal session and 
  const {view}=await state(api,h);
  const script=await api.request('/member-session.js');
  assert.equal(script.status,200);assert.match(script.headers['Content-Type'],/javascript/);new vm.Script(String(script.body));
+ const icon=await api.request('/assets/panel-icon-v1.svg');
+ assert.equal(icon.status,200);assert.equal(icon.headers['Content-Type'],'image/svg+xml');
+ assert.match(String(icon.body),/<title>KomisyonHesap<\/title>/);
+ assert.doesNotMatch(String(icon.body),/<script|<image|href=/);
  await api.request('/api/member/odeme-onay',{version:user().termsVersion},h);
  for(const path of ['/uyelik','/odeme','/odeme?devam=1','/panel','/panel?ekran=raporlar']){
   if(path.startsWith('/panel'))Object.assign(api.db.stores.users[0],{premium:true,uyelikBitis:new Date(Date.now()+86400000)});
   const r=await api.request(path,undefined,h);assert.equal(r.status,200);assert.match(r.headers['Cache-Control'],/no-store/);
   assert(String(r.body).includes('data-view="'+view+'"'));assert(String(r.body).includes('/member-session.js'));
+  assert.match(String(r.body),/<link rel="icon"[^>]+href="\/assets\/panel-icon-v1.svg">/);
   assert(!String(r.body).includes(h.cookie));assert(!String(r.body).includes('fake-upstream'));
  }
  const slow=api.request('/_api/connection',undefined,h);await loading;

@@ -173,11 +173,12 @@ function createCustomerPanel({ getDb, members, fetchImpl = globalThis.fetch, ena
         out.Location = target.pathname === '/' ? '/panel' + target.search : target.pathname + target.search;
       }
       if (page && req.method==='GET' && members.viewId && out['Content-Type'].includes('text/html')) {
-        const tag = '<script src="/member-session.js" data-private="panel" data-view="'+members.viewId(req)+'"></script>';
+        const tag = '<link rel="icon" type="image/svg+xml" sizes="any" href="/assets/panel-icon-v1.svg">'+
+          '<script src="/member-session.js" data-private="panel" data-view="'+members.viewId(req)+'"></script>';
         const html=await response.text();
         delete out.etag;
         res.writeHead(response.status,out);
-        res.end(html.replace('<head>','<head>'+tag));return true;
+        res.end(html.replace(/<head\b[^>]*>/i, head=>head+tag));return true;
       }
       res.writeHead(response.status, out);
       if (req.method === 'HEAD' || !response.body || [204, 304].includes(response.status)) res.end();

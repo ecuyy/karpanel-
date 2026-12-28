@@ -57,6 +57,17 @@ test('public auth has no product spreadsheet, premium overrides or trial welcome
  ctx.enterMember({premium:true,trialAktif:true});ctx.enterMember({panelAccess:'true'});ctx.enterMember({panelAccess:true});
  assert.deepEqual(targets,['/odeme','/odeme','/panel']);
 });
+test('the logo and back button return to an allowed panel section and preserve its period',()=>{
+ const page=fs.readFileSync(__dirname+'/member-page.html','utf8');
+ const ctx={URLSearchParams};
+ vm.runInNewContext(page.slice(page.indexOf('function panelPath('),page.indexOf('async function api(')),ctx);
+ assert.equal(ctx.panelPath('?ekran=siparisler&donem=3'),'/panel?ekran=siparisler&donem=3');
+ assert.equal(ctx.panelPath('?ekran=etiketler&donem=100'),'/panel?ekran=etiketler');
+ assert.equal(ctx.panelPath('?ekran=//other.example&donem=0'),'/panel');
+ assert.match(page,/href="\/panel" id="panel-logo"/);
+ assert.match(page,/href="\/panel"[^>]*id="resume"/);
+ assert.match(page,/Panele dön/);
+});
 test('anonymous brand and membership pages have working JavaScript and every published document is valid JSON',async()=>{
  const home=fs.readFileSync(__dirname+'/karpanel.html','utf8');
  for(const tag of home.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g))JSON.parse(tag[1]);
