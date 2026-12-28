@@ -205,6 +205,7 @@ const protection=createAccountSecurity({
   adminValid:adminOturumGecerli,origin:adminOriginGecerli,reply:jsonResponse,getBody,
   expireAdmin:res=>res.setHeader('Set-Cookie',adminSessionCookie('',0)),invalidate:req=>customerPanel.invalidate(req)
 });
+const accessGuard=require('./access-guard').createAccessGuard({getDb:()=>db,reply:jsonResponse,read:getBody,origin:adminOriginGecerli,members,siteKey:process.env.KH_TURNSTILE_SITE_KEY,secret:process.env.KH_TURNSTILE_SECRET,request:fetch});
 const customerPanel = require('./customer-panel').createCustomerPanel({
   getDb: () => db, members, protection, fetchImpl: fetch, enabled: process.env.KH_API_PANEL_ENABLED !== 'false'
 });
@@ -255,7 +256,7 @@ function getBody(req) {
   if (req.khBody) return req.khBody;
   req.khBody = new Promise(resolve => {
     let body = '', tooLarge = false;
-    const cap=/^\/api\/(?:giris|kayit|sifre-|admin\/(?:giris|guvenlik)|member\/guvenlik|odeme-token)/.test(req.url)?16384:10*1024*1024;
+    const cap=req.url.startsWith('/bot-kontrol')?4096:/^\/api\/(?:giris|kayit|sifre-|admin\/(?:giris|guvenlik)|member\/guvenlik|odeme-token)/.test(req.url)?16384:10*1024*1024;
     req.on('data', chunk => { if (body.length + chunk.length > cap) tooLarge = true; else if (!tooLarge) body += chunk; });
     req.on('end', () => {
       try { const parsed = JSON.parse(body); resolve(!tooLarge && parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}); }
@@ -454,6 +455,12 @@ const server = http.createServer(async (req, res) => {
   if (parsed.pathname === '/panel' || parsed.pathname === '/panel/' || parsed.pathname.startsWith('/_api/') || parsed.pathname === '/api/customer-panel/exchange') {
     if (!db && !await waitForDb()) { jsonResponse(res, 503, {error: 'Üyelik hizmeti hazırlanıyor. Lütfen tekrar deneyin.'}); return; }
   }
+  try{
+    if(await accessGuard.check(req,res,parsed))return;
+    if(accessGuard.enabled&&['/admin','/admin/login','/panel-giris'].includes(parsed.pathname)&&!await adminOturumGecerli(req)&&!await accessGuard.valid(req,'admin')){
+      res.writeHead(303,{Location:'/bot-kontrol?next=admin','Cache-Control':'no-store'});res.end();return;
+    }
+  }catch{jsonResponse(res,503,{error:'Güvenlik kontrolü tamamlanamadı.'});return;}
   // Reject writes issued from a tab belonging to a different signed-in session.
   const view = req.headers['x-kh-view'];
   if (view && parsed.pathname!=='/api/admin/guvenlik' && (parsed.pathname.startsWith('/_api/') || parsed.pathname.startsWith('/api/')) && view !== members.viewId(req)) {
@@ -527,6 +534,9 @@ const server = http.createServer(async (req, res) => {
     try {
       if (!db && !await waitForDb()) throw Error('database_unavailable');
       const user=await members.member(req);
+      if(!user&&accessGuard.enabled&&!await accessGuard.valid(req,'member')){
+        jsonResponse(res,200,{active:false,checkRequired:true});return;
+      }
       const notice=user&&view?await protection.notice(user).catch(()=>null):null;
       jsonResponse(res,200,user?{...(notice?{notice}:{}),active:true,panelAccess:paidPanelAccess(user),view:members.viewId(req),expiresAt:req.memberExpiresAt}:{active:false});
     } catch {jsonResponse(res,503,{error:'Oturum kontrol edilemedi.'});}
@@ -2106,6 +2116,7 @@ async function adminGiris(){
     const r=await fetch('/api/admin/giris',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sifre,code:document.getElementById('admin-code').value})});
     const d=await r.json();
     document.getElementById('admin-code').value='';
+    if(r.status===428){location.replace('/bot-kontrol?next=admin');return}
     if(d.mfaRequired){document.getElementById('admin-code-wrap').hidden=false;document.getElementById('admin-code').focus();}
     if(d.ok){
       document.getElementById('admin-code-wrap').hidden=true;

@@ -1549,12 +1549,13 @@ function trackPurchaseConversion(){
   })();
 }
 
-function openAuth(tab){if(currentUser){goApp();return;}document.getElementById('auth-overlay').classList.add('open');switchAuth(tab);document.getElementById('auth-error').style.display='none';}
+let checkRequired=false;
+function openAuth(tab){if(currentUser){goApp();return;}if(checkRequired){location.assign('/bot-kontrol?next='+(tab==='kayit'?'signup':'login'));return;}document.getElementById('auth-overlay').classList.add('open');switchAuth(tab);document.getElementById('auth-error').style.display='none';}
 function closeAuth(){
   document.getElementById('auth-overlay').classList.remove('open');
   document.getElementById('kh-code-box').style.display='none';
   for(const id of ['giris-sifre','kayit-sifre','kh-login-code']){
-    const el=document.getElementById(id);el.value='';el.type='password';
+    const el=document.getElementById(id);el.value='';el.type=id==='kh-login-code'?'text':'password';
   }
 }
 function closeAuthOutside(e){if(e.target===document.getElementById('auth-overlay'))closeAuth();}
@@ -1580,6 +1581,7 @@ async function sifremiUnuttum(){
   if(!email){showAuthError('Önce e-posta adresinizi girin.');return;}
   try{
     const r=await fetch(PROXY+'/api/sifre-sifirla-mail',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});
+    if(r.status===428){location.assign('/bot-kontrol?next=login');return}
     if(!r.ok)throw Error();showAuthError('Hesap kayıtlıysa sıfırlama bağlantısı e-posta adresinize gönderildi.');
   }catch(e){showAuthError('Talep gönderilemedi. Bir süre sonra tekrar deneyin.');}
 }
@@ -1598,6 +1600,7 @@ async function girisYap(){
     const d=await r.json();
     const code=document.getElementById('kh-login-code');
     code.value='';
+    if(r.status===428){location.assign('/bot-kontrol?next=login');return}
     if(d.mfaRequired){document.getElementById('kh-code-box').style.display='block';code.focus()}
     if(!r.ok){showAuthError(d.error||'Giriş başarısız');return;}
     enterMember(d.user);
@@ -1625,6 +1628,7 @@ async function kayitOl(){
   try{
     const r=await fetch(PROXY+'/api/kayit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ad,email,sifre,termsVersion:'2026-12-28'})});
     const d=await r.json();
+    if(r.status===428){location.assign('/bot-kontrol?next=signup');return}
     if(!r.ok){trackTrialStep('error','server_rejected');showAuthError(d.error||'Kayıt başarısız');return;}
     trackSignup();enterMember(d.user);
   }catch(e){trackTrialStep('error','network');showAuthError('Sunucu yanıt vermiyor. Birkaç saniye bekleyip tekrar deneyin.');}
@@ -1695,6 +1699,7 @@ function showGuest(){
 }
 window.addEventListener('kh-reset',()=>{showGuest();closeAuth();showAuthError('');});
 async function loadUser(state){
+  checkRequired=state.checkRequired===true;
   const qs=new URLSearchParams(location.search);
   const signup=qs.get('trial')==='1'||qs.has('kayit')||location.hash==='#auth-form-kayit';
   const login=qs.get('panel')==='api'||location.hash==='#auth-form-giris';
