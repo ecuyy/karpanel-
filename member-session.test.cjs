@@ -123,3 +123,25 @@ test('network failure never reports a successful sign-out; a locked tab reopens 
  assert.equal(r.status,200);assert.equal(c.requests.at(-1)[1].headers.get('X-KH-View'),'old');
  await c.ctx.fetch('https://thirdparty.invalid/example');assert.equal(c.requests.at(-1)[1],undefined);
 });
+test('restoring a public entry point reopens only the requested guest form once and never redirects a signed-in visitor',async()=>{
+ const html=fs.readFileSync(__dirname+'/karpanel.html','utf8');
+ const snippet=html.slice(html.indexOf('const publicActions='),html.indexOf("document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePolicy()"));
+ assert(!snippet.includes('</script>'));
+ for(const [search,mode] of [['?panel=api','giris'],['?kayit=1','kayit'],['',null]]){
+  const b=browser({area:''}),ctx=b.ctx,opened=[];
+  ctx.document.getElementById=()=>({style:{}});
+  ctx.document.querySelectorAll=()=>[];
+  Object.assign(ctx,{currentUser:null,openAuth:m=>opened.push(m),closeAuth(){},showAuthError(){},URLSearchParams});
+  Object.assign(ctx.location,{pathname:'/',search,hash:''});
+  ctx.current={active:false};
+  vm.runInContext(snippet,ctx);
+  await ctx.KHMember.check();
+  assert.deepEqual(opened,mode?[mode]:[]);
+  await b.emit('pagehide');await b.emit('pageshow',{persisted:true});await new Promise(setImmediate);
+  await ctx.KHMember.check();
+  assert.deepEqual(opened,mode?[mode,mode]:[]);
+  await b.emit('pagehide');ctx.current={active:true,panelAccess:true};
+  await b.emit('pageshow',{persisted:true});await new Promise(setImmediate);
+  assert.deepEqual(b.events,[]);assert.equal(opened.length,mode?2:0);
+ }
+});

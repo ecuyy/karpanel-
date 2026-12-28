@@ -1674,6 +1674,10 @@ async function iletisimGonder(){
 // The public navigation needs an access flag only. Never put a customer's identity here.
 const publicActions=Array.from(document.querySelectorAll('[onclick*="openAuth(\'kayit\')"]'),el=>[el,el.innerHTML]);
 let intentConsumed=false;
+let restoreGuestIntent=false;
+// Back/forward cache restores a scrubbed page. Reopen the requested form
+// after the guest check, without redirecting signed-in users back into history.
+window.addEventListener('pageshow',e=>{ if(e.persisted)restoreGuestIntent=true; });
 function showGuest(){
   currentUser=null;
   document.getElementById('auth-btns').style.display='flex';
@@ -1688,10 +1692,12 @@ async function loadUser(state){
   const login=qs.get('panel')==='api'||location.hash==='#auth-form-giris';
   const result=qs.get('odeme');
   const initial=!intentConsumed;
+  const showRequestedForm=initial||restoreGuestIntent;
+  restoreGuestIntent=false;
   intentConsumed=true;
   if(!state.active){
     showGuest();
-    if(initial&&(login||signup||result)){
+    if(showRequestedForm&&(login||signup||result)){
       openAuth(signup?'kayit':'giris');
       if(result)showAuthError('Ödeme durumunu kontrol etmek için giriş yapın.');
       if(state.unavailable)showAuthError('Oturum kontrol edilemedi. Lütfen tekrar giriş yapın.');
