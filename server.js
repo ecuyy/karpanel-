@@ -199,8 +199,14 @@ const iyzipay = new Iyzipay({
 let db;
 let passwordMigrationComplete = false;
 const members = createMemberSecurity(() => db);
+const {createAccountSecurity,principal,device,same}=require('./account-security');
+const protection=createAccountSecurity({
+  getDb:()=>db,master:process.env.KH_MEMBER_MFA_KEY,adminPassword:ADMIN_SIFRE,adminSessionId,members,
+  adminValid:adminOturumGecerli,origin:adminOriginGecerli,reply:jsonResponse,getBody,
+  expireAdmin:res=>res.setHeader('Set-Cookie',adminSessionCookie('',0)),invalidate:req=>customerPanel.invalidate(req)
+});
 const customerPanel = require('./customer-panel').createCustomerPanel({
-  getDb: () => db, members, fetchImpl: fetch, enabled: process.env.KH_API_PANEL_ENABLED !== 'false'
+  getDb: () => db, members, protection, fetchImpl: fetch, enabled: process.env.KH_API_PANEL_ENABLED !== 'false'
 });
 const membershipPage = fs.readFileSync(path.join(__dirname, 'member-page.html'), 'utf8');
 const checkoutPage = fs.readFileSync(path.join(__dirname, 'checkout-page.html'), 'utf8');
@@ -211,6 +217,7 @@ const dbReady = MongoClient.connect(MONGO_URI).then(async client => {
   db = client.db('karpanel');
   console.log('✅ MongoDB bağlandı!');
   await db.collection('memberSessions').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+  await protection.indexes();
   const migrated = await migrateLegacyPasswords(db);
   passwordMigrationComplete = true;
   console.log('Üye parola geçişi tamamlandı:', migrated);
@@ -248,7 +255,8 @@ function getBody(req) {
   if (req.khBody) return req.khBody;
   req.khBody = new Promise(resolve => {
     let body = '', tooLarge = false;
-    req.on('data', chunk => { if (body.length + chunk.length > 10 * 1024 * 1024) tooLarge = true; else if (!tooLarge) body += chunk; });
+    const cap=/^\/api\/(?:giris|kayit|sifre-|admin\/(?:giris|guvenlik)|member\/guvenlik|odeme-token)/.test(req.url)?16384:10*1024*1024;
+    req.on('data', chunk => { if (body.length + chunk.length > cap) tooLarge = true; else if (!tooLarge) body += chunk; });
     req.on('end', () => {
       try { const parsed = JSON.parse(body); resolve(!tooLarge && parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}); }
       catch { resolve({}); }
@@ -448,9 +456,28 @@ const server = http.createServer(async (req, res) => {
   }
   // Reject writes issued from a tab belonging to a different signed-in session.
   const view = req.headers['x-kh-view'];
-  if (view && (parsed.pathname.startsWith('/_api/') || parsed.pathname.startsWith('/api/')) && view !== members.viewId(req)) {
+  if (view && parsed.pathname!=='/api/admin/guvenlik' && (parsed.pathname.startsWith('/_api/') || parsed.pathname.startsWith('/api/')) && view !== members.viewId(req)) {
     res.setHeader('X-KH-Session','changed');
     jsonResponse(res,409,{error:'Oturum değişti. Sayfayı yeniden açın.'});return;
+  }
+  const securityPage=parsed.pathname==='/hesap-guvenligi'||parsed.pathname==='/admin/guvenlik';
+  if(securityPage||['/api/member/guvenlik','/api/admin/guvenlik'].includes(parsed.pathname)){
+    const admin=parsed.pathname.includes('/admin/');
+    res.setHeader('Cache-Control','private, no-store');
+    res.setHeader('Referrer-Policy','no-referrer');
+    res.setHeader('X-Frame-Options','DENY');
+    res.setHeader('X-Robots-Tag','noindex,nofollow,noarchive');
+    if(!db&&!await waitForDb()){jsonResponse(res,503,{error:'İşlem şu anda kullanılamıyor.'});return;}
+    if(!securityPage){await protection.handle(req,res,admin);return;}
+    if(!['GET','HEAD'].includes(req.method)){jsonResponse(res,405,{error:'Geçersiz işlem.'});return;}
+    const valid=admin?await adminOturumGecerli(req):await members.member(req);
+    if(!valid){res.writeHead(303,{Location:admin?'/admin':'/?panel=api'});res.end();return;}
+    const view=admin?crypto.createHash('sha256').update('admin-view/'+adminSessionId(req)).digest('hex'):members.viewId(req);
+    const page=fs.readFileSync(path.join(__dirname,'security-center.html'),'utf8')
+      .replace('__GUARD__',admin?'':'<script src="/member-session.js" data-private="security" data-view="'+view+'"></script>')
+      .replace('__VIEW__',view).replace('__AREA__',admin?'admin':'member').replace('__BACK__',admin?'/admin':'/uyelik');
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"});
+    res.end(req.method==='HEAD'?undefined:page);return;
   }
   if (await customerPanel(req, res, parsed.pathname)) return;
   if (parsed.pathname.startsWith('/api/urunler/')) {
@@ -461,7 +488,7 @@ const server = http.createServer(async (req, res) => {
     res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
   }
 
-  if ((parsed.pathname === '/member-session.js' || parsed.pathname === '/privacy.js' || parsed.pathname === '/seller-sharing.js' || parsed.pathname === '/legal-content.js') && (req.method === 'GET' || req.method === 'HEAD')) {
+  if ((parsed.pathname === '/member-session.js' || parsed.pathname === '/security-center.js' || parsed.pathname === '/confirm-operation.js' || parsed.pathname === '/privacy.js' || parsed.pathname === '/seller-sharing.js' || parsed.pathname === '/legal-content.js') && (req.method === 'GET' || req.method === 'HEAD')) {
     const body = parsed.pathname === '/legal-content.js' ? 'window.KH_POLICY_CONTENT=' + JSON.stringify(legal.policies) + ';' : fs.readFileSync(path.join(__dirname, parsed.pathname.slice(1)));
     res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
     res.end(req.method === 'HEAD' ? undefined : body); return;
@@ -476,12 +503,20 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(body ? 200 : 404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex, follow' });
     res.end(req.method === 'HEAD' ? undefined : body || 'Sayfa bulunamadı'); return;
   }
+  if(parsed.pathname.startsWith('/api/admin/')||parsed.pathname==='/admin'||parsed.pathname==='/admin/login'||parsed.pathname==='/panel-giris'){
+    res.setHeader('X-Frame-Options','DENY');
+    res.setHeader('Referrer-Policy','no-referrer');
+    res.setHeader('Cache-Control','private, no-store');
+    res.setHeader('Content-Security-Policy',"object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+  }
   if (parsed.pathname === '/api/member/cikis') {
     if (req.method !== 'POST') { jsonResponse(res,405,{error:'Geçersiz işlem.'});return; }
     if (!adminOriginGecerli(req)) { jsonResponse(res,403,{error:'İstek kaynağı doğrulanamadı.'});return; }
     try {
       if (!db && !await waitForDb()) throw Error('database_unavailable');
+      const exiting=await members.member(req).catch(()=>null);
       await members.logout(req,res);
+      if(exiting)await protection.audit(principal(exiting),'logout',req);
       customerPanel.invalidate(req);
       jsonResponse(res,200,{ok:true});
     } catch { jsonResponse(res,503,{error:'Çıkış tamamlanamadı. Tekrar deneyin.'}); }
@@ -492,7 +527,8 @@ const server = http.createServer(async (req, res) => {
     try {
       if (!db && !await waitForDb()) throw Error('database_unavailable');
       const user=await members.member(req);
-      jsonResponse(res,200,user?{active:true,panelAccess:paidPanelAccess(user),view:members.viewId(req),expiresAt:req.memberExpiresAt}:{active:false});
+      const notice=user&&view?await protection.notice(user).catch(()=>null):null;
+      jsonResponse(res,200,user?{...(notice?{notice}:{}),active:true,panelAccess:paidPanelAccess(user),view:members.viewId(req),expiresAt:req.memberExpiresAt}:{active:false});
     } catch {jsonResponse(res,503,{error:'Oturum kontrol edilemedi.'});}
     return;
   }
@@ -685,16 +721,25 @@ const server = http.createServer(async (req, res) => {
     const inserted = await db.collection('users').insertOne(user); user._id = inserted.insertedId;
     customerPanel.invalidate(req);
     await members.issue(req, res, user, false);
+    await protection.audit(principal(user),"join",req);
     jsonResponse(res, 200, { ok: true, user: publicMember(user) }); return;
   }
   if (parsed.pathname === '/api/giris' && req.method === 'POST') {
     const body = await getBody(req);
     if (!db) { jsonResponse(res, 503, { error: 'Hizmet hazırlanıyor. Lütfen tekrar deneyin' }); return; }
     const user = await findMember(body.email);
-    if (!(await checkPassword(db, user, body.sifre))) { jsonResponse(res, 401, { error: 'E-posta veya şifre hatalı' }); return; }
+    try{
+      if(user && await protection.limited('login',principal(user),20)){jsonResponse(res,429,{error:'Çok fazla deneme. Lütfen daha sonra tekrar deneyin.'});return;}
+      if (!(await checkPassword(db, user, body.sifre))) {
+        if(user)await protection.audit(principal(user),'denied',req);
+        jsonResponse(res,401,{error:'E-posta veya şifre hatalı'});return;
+      }
+      if(!await protection.loginFactor(principal(user),req,res,body.code))return;
+    }catch{jsonResponse(res,503,{error:'Giriş doğrulanamadı.'});return;}
     await db.collection('users').updateOne({ _id: user._id }, { $inc: { loginCount: 1 } });
     customerPanel.invalidate(req);
     await members.issue(req, res, user, body.remember === true);
+    await protection.audit(principal(user),'login',req);
     jsonResponse(res, 200, { ok: true, user: publicMember(user) }); return;
   }
 
@@ -953,9 +998,12 @@ const server = http.createServer(async (req, res) => {
   if (parsed.pathname === '/api/sifre-degistir' && req.method === 'POST') {
     const body = await getBody(req), user = req.member;
     if (!validPassword(body.yeniSifre)) { jsonResponse(res, 400, { error: 'Yeni şifre en az 8 karakter olmalı' }); return; }
+    if(!members.allow(req,'password/'+principal(user),8)){jsonResponse(res,429,{error:'Çok fazla deneme. Daha sonra tekrar deneyin.'});return;}
     if (!(await checkPassword(db, user, body.eskiSifre))) { jsonResponse(res, 401, { error: 'Mevcut şifre hatalı' }); return; }
+    if(!await protection.loginFactor(principal(user),req,res,body.code))return;
     await db.collection('users').updateOne({ _id: user._id }, { $set: { passwordHash: await hashPassword(body.yeniSifre) }, $unset: { sifre: '' } });
     await members.revoke(user.email); customerPanel.invalidate(req); await members.issue(req, res, user, false);
+    await protection.audit(principal(user),'reset',req);
     jsonResponse(res, 200, { ok: true }); return;
   }
 
@@ -1121,18 +1169,22 @@ async function sifirla(){
   // Admin giriş
   if (parsed.pathname === '/api/admin/giris' && req.method === 'POST') {
     const body = await getBody(req);
-    if (body.sifre !== ADMIN_SIFRE) {
+    if(!members.allow(req,'administrator',8)){jsonResponse(res,429,{error:'Çok fazla giriş denemesi.'});return;}
+    if (!same(body.sifre,ADMIN_SIFRE)) {
+      if(db)await protection.audit('admin','denied',req);
       res.writeHead(401, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'Hatalı admin şifresi' })); return;
     }
     await waitForDb();
     if(!db){res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'Oturum şu anda açılamıyor'}));return;}
     try{
+      if(!await protection.loginFactor('admin',req,res,body.code))return;
       const sessions=db.collection('adminSessions');
       await sessions.createIndex({expiresAt:1},{expireAfterSeconds:0});
       const token=crypto.randomBytes(32).toString('hex');
       const id=crypto.createHash('sha256').update(token).digest('hex');
-      await sessions.insertOne({_id:id,keyVersion:adminSessionKeyVersion,expiresAt:new Date(Date.now()+ADMIN_SESSION_MS)});
+      await sessions.insertOne({_id:id,keyVersion:adminSessionKeyVersion,createdAt:new Date(),device:device(req),expiresAt:new Date(Date.now()+ADMIN_SESSION_MS)});
+      await protection.audit('admin','login',req);
       const onceki=adminSessionId(req);if(onceki)await sessions.deleteOne({_id:onceki});
       res.writeHead(200,{'Content-Type':'application/json','Set-Cookie':adminSessionCookie(token,ADMIN_SESSION_MS/1000)});
       res.end(JSON.stringify({ok:true}));
@@ -1203,6 +1255,12 @@ async function sifirla(){
       res.writeHead(401); res.end(JSON.stringify({ error: 'Yetkisiz' })); return;
     }
     if (!validEmail(body.email)) { jsonResponse(res, 400, { error: 'Geçersiz hesap' }); return; }
+    const removedUser=await db.collection('users').findOne({email:body.email});
+    if(removedUser){
+      const owner=principal(removedUser);
+      await db.collection('securityFactors').deleteOne({_id:owner});
+      for(const name of ['securityPending','securityConfirmations','securityEvents'])await db.collection(name).deleteMany({owner});
+    }
     await db.collection('urunler').deleteMany({ email: body.email });
     await members.revoke(body.email);
     await db.collection('users').deleteOne({ email: body.email });
@@ -1796,6 +1854,7 @@ tr:hover td{background:#FCF8F4}
       <label>Admin Şifresi</label>
       <input type="password" id="admin-sifre" placeholder="••••••••" onkeydown="if(event.key==='Enter')adminGiris()">
     </div>
+    <div class="field" id="admin-code-wrap" hidden><label for="admin-code">Doğrulama veya kurtarma kodu</label><input id="admin-code" type="text" maxlength="32" autocomplete="one-time-code" onkeydown="if(event.key==='Enter')adminGiris()"></div>
     <button class="btn-login" onclick="adminGiris()">Giriş Yap</button>
     <div class="err" id="admin-err"></div>
   </div>
@@ -1823,7 +1882,7 @@ tr:hover td{background:#FCF8F4}
       </button>
     </nav>
     <div class="sidebar-footer">
-      <a href="/admin/veri-talepleri" style="color:inherit;margin-right:16px">Veri başvuruları</a><button class="btn-logout" onclick="adminCikis()">🚪 Çıkış Yap</button>
+      <a href="/admin/guvenlik" style="display:block;color:inherit;margin-bottom:12px">Güvenlik Merkezi</a><a href="/admin/veri-talepleri" style="color:inherit;margin-right:16px">Veri başvuruları</a><button class="btn-logout" onclick="adminCikis()">🚪 Çıkış Yap</button>
     </div>
   </div>
 
@@ -2044,9 +2103,12 @@ async function adminGiris(){
   const btn=document.querySelector('.btn-login');
   btn.disabled=true; btn.textContent='Giriş yapılıyor...';
   try{
-    const r=await fetch('/api/admin/giris',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sifre})});
+    const r=await fetch('/api/admin/giris',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sifre,code:document.getElementById('admin-code').value})});
     const d=await r.json();
+    document.getElementById('admin-code').value='';
+    if(d.mfaRequired){document.getElementById('admin-code-wrap').hidden=false;document.getElementById('admin-code').focus();}
     if(d.ok){
+      document.getElementById('admin-code-wrap').hidden=true;
       document.getElementById('admin-sifre').value='';
       document.getElementById('login-section').style.display='none';
       document.getElementById('admin-panel').style.display='flex';

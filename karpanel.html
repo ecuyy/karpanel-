@@ -1432,6 +1432,10 @@ footer.kh-footer::before{display:none}
         </div>
       </div>
 
+      <div id="kh-code-box" style="display:none">
+        <label class="auth-label" for="kh-login-code">Doğrulama veya kurtarma kodu</label>
+        <div class="kauth-inp"><input class="auth-input" type="text" autocomplete="one-time-code" id="kh-login-code" placeholder="6 haneli kod veya kurtarma kodu" maxlength="32" onkeydown="if(event.key==='Enter')girisYap()"></div>
+      </div>
       <div class="kauth-row">
         <label class="kauth-check">
           <input type="checkbox" id="beni-hatirla">
@@ -1548,7 +1552,8 @@ function trackPurchaseConversion(){
 function openAuth(tab){if(currentUser){goApp();return;}document.getElementById('auth-overlay').classList.add('open');switchAuth(tab);document.getElementById('auth-error').style.display='none';}
 function closeAuth(){
   document.getElementById('auth-overlay').classList.remove('open');
-  for(const id of ['giris-sifre','kayit-sifre']){
+  document.getElementById('kh-code-box').style.display='none';
+  for(const id of ['giris-sifre','kayit-sifre','kh-login-code']){
     const el=document.getElementById(id);el.value='';el.type='password';
   }
 }
@@ -1589,8 +1594,11 @@ async function girisYap(){
   const button=document.querySelector('#auth-form-giris .btn-auth');
   signingIn=true; button.disabled=true;
   try{
-    const r=await fetch(PROXY+'/api/giris',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,sifre,remember:!!document.getElementById('beni-hatirla')?.checked})});
+    const r=await fetch(PROXY+'/api/giris',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,sifre,code:document.getElementById('kh-login-code').value,remember:!!document.getElementById('beni-hatirla')?.checked})});
     const d=await r.json();
+    const code=document.getElementById('kh-login-code');
+    code.value='';
+    if(d.mfaRequired){document.getElementById('kh-code-box').style.display='block';code.focus()}
     if(!r.ok){showAuthError(d.error||'Giriş başarısız');return;}
     enterMember(d.user);
   }catch(e){showAuthError('Sunucu yanıt vermiyor. Birkaç saniye bekleyip tekrar deneyin.');}

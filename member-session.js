@@ -61,13 +61,31 @@
     bus.addEventListener('message',e=>changed(e.data));
   }catch{}
   window.addEventListener('storage',e=>changed(e.key));
+  let dismissed;
+  function securityNotice(alert){
+    if(area!=='panel'&&area!=='billing')return;
+    const old=document.getElementById?.('kh-security-alert');
+    if(!alert||dismissed===alert.id){old?.remove();return}
+    if(old?.dataset?.id===alert.id)return;
+    old?.remove();
+    const wrap=document.createElement('div'),a=document.createElement('a'),close=document.createElement('button');
+    wrap.id='kh-security-alert';wrap.dataset.id=alert.id;wrap.setAttribute('role','status');
+    wrap.style.cssText='position:fixed;bottom:16px;right:14px;max-width:min(390px,calc(100vw - 28px));padding:14px 16px;border-radius:14px;box-shadow:0 6px 28px #182e4133;background:#fff2de;color:#763e05;font:600 14px/1.5 system-ui;display:flex;align-items:center;gap:14px;box-sizing:border-box;z-index:99999';
+    a.href='/hesap-guvenligi';a.textContent=alert.message+'. Güvenlik hareketlerini incele →';
+    a.style.cssText='color:inherit;text-decoration:underline;text-underline-offset:3px';
+    close.setAttribute('aria-label','Bildirimi kapat');close.type='button';close.textContent='×';
+    close.style.cssText='font:22px system-ui;background:none;border:0;color:inherit;cursor:pointer;padding:6px';
+    close.onclick=()=>{dismissed=alert.id;wrap.remove()};
+    wrap.append(a,close);document.body.appendChild(wrap);
+  }
   async function check(){
     if(leaving||signingOut||document.hidden)return;
     if(checking){needsCheck=true;return}
     checking=true;
     const ticket=++seq;
     try{
-      const r=await request('/api/member/durum',{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(9000)});
+      const r=await request('/api/member/durum',{headers:expected?{'X-KH-View':expected}:{},cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(9000)});
+      if(r.status===409&&r.headers.get('X-KH-Session')==='changed'){leave('/');return}
       if(!r.ok)throw Error();
       const state=await r.json();
       if(ticket!==seq||leaving||signingOut)return;
@@ -76,6 +94,7 @@
       if(state.view!==expected){leave('/panel');return}
       if(area==='panel'&&!state.panelAccess){leave('/odeme');return}
       if((area==='billing'||area==='checkout')&&state.panelAccess&&location.pathname==='/odeme'){leave('/panel');return}
+      securityNotice(state.notice);
       if(!document.hidden)unlock();
     }catch{
       if(ticket!==seq||leaving||signingOut)return;
@@ -119,6 +138,12 @@
       if(leaving||signingOut)throw new DOMException('Oturum kapandı','AbortError');
       const headers=new Headers(init?.headers??(input instanceof Request?input.headers:undefined));
       headers.set('X-KH-View',expected);
+      if(area==='panel'&&u.pathname==='/_api/connection'&&init?.method?.toUpperCase()==='POST'){
+        const action=JSON.parse(init.body).action;
+        const ticket=await window.khConfirmOperation?.(action);
+        if(!ticket||leaving||signingOut)return Response.json({error:'İşlem iptal edildi. Bağlantı değişmedi.'},{status:403});
+        headers.set('X-KH-Confirm',ticket);
+      }
       const r=await request(input,{...init,headers});
       if(r.headers.get('X-KH-Session')==='changed')leave('/');
       else if(r.status===401&&u.pathname==='/api/member/oturum')leave('/');

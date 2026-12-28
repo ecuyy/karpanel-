@@ -66,6 +66,11 @@ h1{font-size:clamp(26px,3vw,32px);line-height:1.2;letter-spacing:-.045em;margin-
 .profile h2{font-size:21px;line-height:1.3;font-weight:660;letter-spacing:-.55px}
 #identity{color:var(--sub);font-size:14px;margin-top:4px}
 details{margin-inline:25px;scroll-margin-top:92px}
+#security-link{display:flex;align-items:center;gap:14px;margin:0 25px;padding:17px 2px;border-bottom:1px solid var(--edge);color:var(--green);font-weight:650;text-decoration:none}
+#security-link span{display:grid;place-items:center;width:39px;height:39px;background:#e9f6f1;border-radius:12px}
+#security-link::after{content:"→";margin-left:auto;font-size:18px}
+#security-link:hover{text-decoration:underline}
+@media(max-width:650px){#security-link{margin:0 18px}}
 details+details{border-top:1px solid #e5ebf1}
 summary{list-style:none;min-height:78px;gap:15px;font-weight:600;letter-spacing:-.15px;padding:14px 2px;border-radius:6px}
 summary::-webkit-details-marker{display:none}
@@ -179,6 +184,7 @@ output[data-ok]{background:var(--tint);color:var(--green)}
    <p class="footnote">Sonraki adımda bilgilerini kontrol edip iyzico’ya geçebilirsin.</p>
    <output aria-live="polite"></output>
   </form>
+  <a href="/hesap-guvenligi" id="security-link"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v7c0 4 4 8 8 10 4-2 8-6 8-10V5ZM8.5 12l2.4 2.4 4.8-5"/></svg></span>Güvenlik Merkezi</a>
   <details id="invoice" name="preferences">
    <summary><span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21V3Zm4 5h6m-6 4h6"/></svg></span>Fatura bilgileri</summary>
    <form id="billing">
@@ -200,6 +206,7 @@ output[data-ok]{background:var(--tint);color:var(--green)}
    <form id="password">
     <label>Mevcut şifre<input type="password" autocomplete="current-password" name="eskiSifre" required></label>
     <label>Yeni şifre<input type="password" autocomplete="new-password" name="yeniSifre" minlength="8" required placeholder="En az 8 karakter"></label>
+    <label id="factor-code" hidden>Doğrulama veya kurtarma kodu<input type="text" autocomplete="one-time-code" name="code" maxlength="32"></label>
     <button type="submit" class="primary">Şifreyi güncelle</button><output aria-live="polite"></output>
    </form>
   </details>
@@ -228,6 +235,7 @@ async function api(path,body){
  const res=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
  if(res.status===401&&path!=='/api/sifre-degistir'){signIn();throw Error('Yeniden giriş yapın.')}
  const json=await res.json();
+ if(json.mfaRequired&&path==='/api/sifre-degistir'){$('factor-code').hidden=false;$('password').elements.code.value='';$('password').elements.code.focus()}
  if(!res.ok)throw Error(json.error||'İşlem tamamlanamadı.');
  return json;
 }
@@ -284,6 +292,7 @@ function showMembership(user){
  const path=panelPath(location.search);
  $('panel-logo').href=paid?path:'/odeme';
  $('resume').href=path;
+ $('security-link').href='/hesap-guvenligi'+path.slice('/panel'.length);
  const name=String(user.ad||'').trim();
  const words=name.split(/\s+/);
  $('account-name').textContent=name||'Hesabım';

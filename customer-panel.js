@@ -30,7 +30,7 @@ async function bodyBytes(req, limit = 1048576) {
   }
   return Buffer.concat(chunks);
 }
-function createCustomerPanel({ getDb, members, fetchImpl = globalThis.fetch, enabled = true }) {
+function createCustomerPanel({ getDb, members, protection, fetchImpl = globalThis.fetch, enabled = true }) {
   const sessions = new Map(), pending = new Map();
   // The panel cookie is server-side only. Discard it on logout even if the remote service is offline.
   async function endRemote(cookie) {
@@ -134,7 +134,16 @@ function createCustomerPanel({ getDb, members, fetchImpl = globalThis.fetch, ena
       }
     }
     try {
-      const body = req.method === 'POST' ? await bodyBytes(req) : undefined;
+      const changing=apiPath==='connection' && req.method==='POST';
+      const body = req.method === 'POST' ? await bodyBytes(req, changing?8192:1048576) : undefined;
+      let action;
+      if(changing){
+        try{action=JSON.parse(body.toString('utf8')).action;}catch{}
+        if(!protection||!await protection.consume(req,member,action)){
+          if(protection)await protection.audit('member/'+member._id,'blocked',req);
+          reply(res,403,'Mağaza işlemini yeniden doğrulayın. Sayfayı yenileyerek tekrar deneyin.');return true;
+        }
+      }
       if (!asset) {
         cookie = await bridge(member, key);
         if (req.method === 'POST') {
@@ -146,13 +155,17 @@ function createCustomerPanel({ getDb, members, fetchImpl = globalThis.fetch, ena
           }
         }
       }
-      const query = page || asset ? '' : (req.url || '').match(/\?[^#\r\n]*/)?.[0] || '';
+      const query = page || asset || apiPath==='connection' ? '' : (req.url || '').match(/\?[^#\r\n]*/)?.[0] || '';
       const headers = { Accept: req.headers.accept || '*/*' };
       if (cookie) headers.Cookie = cookie;
       if (req.method === 'POST') Object.assign(headers, { 'Content-Type': 'application/json', Origin: ISSUER, 'sec-fetch-site': 'same-origin' });
       const response = await fetchImpl(UPSTREAM + (pathname === '/panel/' ? '/panel' : pathname) + query, {
         method: req.method, headers, body, redirect: 'manual', signal: AbortSignal.timeout(45000)
       });
+      if(changing){
+        body.fill(0);
+        await protection.audit('member/'+member._id,response.ok?action:'blocked',req);
+      }
       if (response.status === 401 && key) sessions.delete(key);
       if (key && response.ok) {
         const active = await members.member(req);
@@ -178,7 +191,7 @@ function createCustomerPanel({ getDb, members, fetchImpl = globalThis.fetch, ena
       }
       if (page && req.method==='GET' && members.viewId && out['Content-Type'].includes('text/html')) {
         const tag = '<link rel="icon" type="image/svg+xml" sizes="any" href="/assets/panel-icon-v1.svg">'+
-          '<script src="/member-session.js" data-private="panel" data-view="'+members.viewId(req)+'"></script>';
+          '<script src="/confirm-operation.js"></script><script src="/member-session.js" data-private="panel" data-view="'+members.viewId(req)+'"></script>';
         const html=(await response.text()).replace(/<script\b[^>]*\bsrc=["']https:\/\/floot\.com\/t\.js["'][^>]*>\s*<\/script>/gi,'');
         // Allow precisely the generated stylesheet order, without enabling arbitrary inline script.
         const css=html.match(/<script>(window\.__FLOOT_CSS_ORDER__=\[[^\]]{0,8192}\];?)<\/script>/);

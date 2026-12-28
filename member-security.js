@@ -1,6 +1,7 @@
 'use strict';
 const crypto = require('node:crypto');
 const { promisify } = require('node:util');
+const {device}=require('./security-device');
 const scrypt = promisify(crypto.scrypt);
 const COOKIE = '__Host-kh_member';
 const HOURS = 12 * 60 * 60 * 1000;
@@ -86,7 +87,7 @@ function createMemberSecurity(getDb) {
     const db = getDb(), previous = sessionId(req), token = crypto.randomBytes(32).toString('hex');
     if (previous) await db.collection('memberSessions').deleteOne({ _id: previous });
     const ms = remember ? 30 * 86400000 : HOURS;
-    await db.collection('memberSessions').insertOne({ _id: hash(token), email: user.email, createdAt: new Date(), expiresAt: new Date(Date.now() + ms) });
+    await db.collection('memberSessions').insertOne({ _id: hash(token), email: user.email, device:device(req), createdAt: new Date(), expiresAt: new Date(Date.now() + ms) });
     res.setHeader('Set-Cookie', cookie(token, remember ? ms / 1000 : null));
   }
   async function member(req) {
@@ -103,6 +104,6 @@ function createMemberSecurity(getDb) {
     res.setHeader('Set-Cookie', cookie('', 0));
   }
   async function revoke(email) { await getDb().collection('memberSessions').deleteMany({ email }); }
-  return { allow, issue, member, logout, revoke, viewId };
+  return { allow, issue, member, logout, revoke, viewId, sessionId };
 }
 module.exports = { hashPassword, verifyPassword, checkPassword, migrateLegacyPasswords, publicMember, paidPanelAccess, createMemberSecurity };
