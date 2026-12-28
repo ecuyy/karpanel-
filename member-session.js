@@ -5,6 +5,13 @@
   const area=tag?.dataset.private;
   const expected=tag?.dataset.view || '';
   const request=window.fetch.bind(window);
+  // Older mobile browsers can cancel a request but lack AbortSignal.timeout().
+  function deadline(ms){
+    if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')return AbortSignal.timeout(ms);
+    const controller=new AbortController();
+    setTimeout(()=>controller.abort(),ms);
+    return controller.signal;
+  }
   let bus, leaving=false, signingOut=false, seq=0, checking=false, needsCheck=false;
   const notify=(name,value)=>window.dispatchEvent(new CustomEvent(name,{detail:value}));
   function clearOldIdentity(){
@@ -84,7 +91,7 @@
     checking=true;
     const ticket=++seq;
     try{
-      const r=await request('/api/member/durum',{headers:expected?{'X-KH-View':expected}:{},cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(9000)});
+      const r=await request('/api/member/durum',{headers:expected?{'X-KH-View':expected}:{},cache:'no-store',credentials:'same-origin',signal:deadline(9000)});
       if(r.status===409&&r.headers.get('X-KH-Session')==='changed'){leave('/');return}
       if(!r.ok)throw Error();
       const state=await r.json();
@@ -117,7 +124,7 @@
     if(expected)headers['X-KH-View']=expected;
     try{
       const r=await request('/api/member/cikis',{method:'POST',credentials:'same-origin',cache:'no-store',keepalive:true,
-        headers,body:'{}',signal:AbortSignal.timeout(12000)});
+        headers,body:'{}',signal:deadline(12000)});
       if(r.status===409 && r.headers.get('X-KH-Session')==='changed'){leave('/');return}
       if(r.status!==401&&(!r.ok||(await r.json()).ok!==true))throw Error();
       broadcast('kh-exit');leave('/');

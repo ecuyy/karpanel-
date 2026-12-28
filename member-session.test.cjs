@@ -97,6 +97,17 @@ function browser({area='billing',failing=false,blocked=false}={}){
  vm.runInNewContext(src,ctx);
  return {ctx,emit,identity,input,events,broadcasts,storage,attributes,requests}
 }
+test('mobile browsers without AbortSignal.timeout still read the guest state after verification',async()=>{
+ const b=browser({area:''});
+ b.ctx.AbortSignal={};b.ctx.AbortController=AbortController;
+ b.ctx.current={active:false};
+ let observed;
+ b.ctx.addEventListener('kh-status',event=>{observed=event.detail});
+ await b.ctx.KHMember.check();
+ const status=b.requests.find(([url])=>url==='/api/member/durum');
+ assert.ok(status);assert.equal(status[1].signal.aborted,false);
+ assert.equal(observed?.active,false);assert.equal(observed?.unavailable,undefined);
+});
 test('logout clears obsolete local identity, billing fields and credentials and works without web storage',async()=>{
  for(const blocked of [true,false]){
   const b=browser({blocked});await Promise.all([b.ctx.KHMember.logout(),b.ctx.KHMember.logout()]);

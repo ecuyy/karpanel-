@@ -1,5 +1,6 @@
 'use strict';
 const crypto=require('node:crypto');
+const checkPage=require('node:fs').readFileSync(require('node:path').join(__dirname,'access-check.html'),'utf8');
 const hash=v=>crypto.createHash('sha256').update(v).digest('hex');
 const actions=new Map([['/api/giris','login'],['/api/admin/giris','admin'],['/api/kayit','signup'],['/api/sifre-sifirla-mail','login']]);
 const targets={login:'/?panel=api',signup:'/?kayit=1',admin:'/admin'};
@@ -28,20 +29,24 @@ function createAccessGuard({getDb,reply,read,origin,members,siteKey,secret,reque
    }
    return false;
   }
-  res.setHeader('Referrer-Policy','no-referrer');
+  // Send only the origin, including on mobile browsers that suppress the request origin under no-referrer.
+  res.setHeader('Referrer-Policy','strict-origin');
   res.setHeader('X-Frame-Options','DENY');
   res.setHeader('Cache-Control','no-store');
   res.setHeader('X-Robots-Tag','noindex,nofollow');
   const next=home(parsed.query.next);
   if(!enabled){res.writeHead(303,{Location:targets[next]});res.end();return true}
   if(req.method==='GET'){
+   // A blocked first-party cookie must not bounce the user between the page and the login form.
+   if(parsed.query.confirm==='1'){
+    const confirmed=await valid(req,next==='admin'?'admin':'member');
+    reply(res,200,{confirmed});return true;
+   }
    const nonce=crypto.randomBytes(18).toString('base64');
    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; script-src 'nonce-"+nonce+"' https://challenges.cloudflare.com; style-src 'unsafe-inline'; frame-src https://challenges.cloudflare.com; img-src 'self'; connect-src 'self' https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"});
-   res.end('<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/assets/panel-icon-v1.svg"><title>Güvenlik kontrolü | KomisyonHesap</title></head>'+
-    '<body style="max-width:390px;margin:10vh auto;padding:18px;font:16px/1.5 system-ui;color:#132740;background:#f4f7fb"><img src="/assets/panel-icon-v1.svg" width="48" alt="KomisyonHesap"><h1 style="font-size:25px">Güvenlik kontrolü</h1><p>Bu adımda şifre veya API anahtarı girilmez.</p>'+
-    '<div class="cf-turnstile" data-size="flexible" data-sitekey="'+siteKey+'" data-action="'+next+'" data-callback="done"></div><p id="status" role="alert"></p><a href="">Tekrar dene</a> · <a href="/">Ana sayfa</a>'+
-    '<script nonce="'+nonce+'">async function done(token){try{const r=await fetch(location.pathname+location.search,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token})});if(!r.ok)throw Error();location.replace((await r.json()).next)}catch{document.getElementById("status").textContent="Kontrol tamamlanamadı. Tekrar deneyin."}}</script>'+
-    '<script async defer src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script></body></html>');
+   res.end(checkPage.replaceAll('__NONCE__',nonce).replace('__PUBLIC_KEY__',siteKey)
+    .replaceAll('__ACTION__',next).replace('__TARGET__',targets[next])
+    .replace('__FORM__',next==='signup'?'Kayıt':'Giriş'));
    return true;
   }
   if(req.method!=='POST'||!origin(req)||req.headers['content-type']?.split(';')[0]!=='application/json'){reply(res,403,{error:'İstek geçersiz.'});return true}
