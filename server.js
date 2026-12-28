@@ -199,6 +199,7 @@ const iyzipay = new Iyzipay({
 let db;
 let passwordMigrationComplete = false;
 const members = createMemberSecurity(() => db);
+const customerPanel = require('./customer-panel').createCustomerPanel({ getDb: () => db, members, publicMember, fetchImpl: fetch, enabled: process.env.KH_API_PANEL_ENABLED !== 'false' });
 
 // MongoDB bağlantısı. SEO sayfaları ilk deploy isteğinde boş dönmesin diye
 // bağlantı sözünü saklıyor ve yalnızca veri gereken public rotalarda kısa süre bekliyoruz.
@@ -435,6 +436,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   const parsed = url.parse(req.url, true);
+  if (await customerPanel(req, res, parsed.pathname)) return;
   const privatePaths = ['/admin', '/api/', '/health', '/odeme', '/panel-giris', '/sifre-sifirla'];
   if (privatePaths.some(p => parsed.pathname === p || parsed.pathname.startsWith(p))) {
     res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
