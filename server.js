@@ -266,6 +266,7 @@ async function findMember(email) {
 }
 
 // ══════════ BLOG YARDIMCILARI ══════════
+const { publicPost } = require('./blog-publishing');
 function blogEsc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
 function blogInlineRender(s){
@@ -442,6 +443,12 @@ const server = http.createServer(async (req, res) => {
   if (parsed.pathname === '/panel' || parsed.pathname === '/panel/' || parsed.pathname.startsWith('/_api/') || parsed.pathname === '/api/customer-panel/exchange') {
     if (!db && !await waitForDb()) { jsonResponse(res, 503, {error: 'Üyelik hizmeti hazırlanıyor. Lütfen tekrar deneyin.'}); return; }
   }
+  // Reject writes issued from a tab belonging to a different signed-in session.
+  const view = req.headers['x-kh-view'];
+  if (view && (parsed.pathname.startsWith('/_api/') || parsed.pathname.startsWith('/api/')) && view !== members.viewId(req)) {
+    res.setHeader('X-KH-Session','changed');
+    jsonResponse(res,409,{error:'Oturum değişti. Sayfayı yeniden açın.'});return;
+  }
   if (await customerPanel(req, res, parsed.pathname)) return;
   if (parsed.pathname.startsWith('/api/urunler/')) {
     jsonResponse(res, 410, { error: 'Dosyadan ürün aktarımı kaldırıldı. Mağazanızı panelden bağlayın.' }); return;
@@ -451,7 +458,7 @@ const server = http.createServer(async (req, res) => {
     res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
   }
 
-  if ((parsed.pathname === '/privacy.js' || parsed.pathname === '/seller-sharing.js' || parsed.pathname === '/legal-content.js') && (req.method === 'GET' || req.method === 'HEAD')) {
+  if ((parsed.pathname === '/member-session.js' || parsed.pathname === '/privacy.js' || parsed.pathname === '/seller-sharing.js' || parsed.pathname === '/legal-content.js') && (req.method === 'GET' || req.method === 'HEAD')) {
     const body = parsed.pathname === '/legal-content.js' ? 'window.KH_POLICY_CONTENT=' + JSON.stringify(legal.policies) + ';' : fs.readFileSync(path.join(__dirname, parsed.pathname.slice(1)));
     res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
     res.end(req.method === 'HEAD' ? undefined : body); return;
@@ -466,7 +473,27 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(body ? 200 : 404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex, follow' });
     res.end(req.method === 'HEAD' ? undefined : body || 'Sayfa bulunamadı'); return;
   }
-  const memberPaths = ['/api/fatura/kaydet', '/api/odeme-token', '/api/sifre-degistir', '/uyelik', '/api/member/oturum', '/api/member/satin-alma-olcumu', '/api/member/cikis', '/api/member/veri-talebi', '/api/member/odeme-onay', '/odeme'];
+  if (parsed.pathname === '/api/member/cikis') {
+    if (req.method !== 'POST') { jsonResponse(res,405,{error:'Geçersiz işlem.'});return; }
+    if (!adminOriginGecerli(req)) { jsonResponse(res,403,{error:'İstek kaynağı doğrulanamadı.'});return; }
+    try {
+      if (!db && !await waitForDb()) throw Error('database_unavailable');
+      await members.logout(req,res);
+      customerPanel.invalidate(req);
+      jsonResponse(res,200,{ok:true});
+    } catch { jsonResponse(res,503,{error:'Çıkış tamamlanamadı. Tekrar deneyin.'}); }
+    return;
+  }
+  if (parsed.pathname === '/api/member/durum') {
+    if (req.method!=='GET') {jsonResponse(res,405,{error:'Geçersiz işlem.'});return;}
+    try {
+      if (!db && !await waitForDb()) throw Error('database_unavailable');
+      const user=await members.member(req);
+      jsonResponse(res,200,user?{active:true,panelAccess:paidPanelAccess(user),view:members.viewId(req),expiresAt:req.memberExpiresAt}:{active:false});
+    } catch {jsonResponse(res,503,{error:'Oturum kontrol edilemedi.'});}
+    return;
+  }
+  const memberPaths = ['/api/fatura/kaydet', '/api/odeme-token', '/api/sifre-degistir', '/uyelik', '/api/member/oturum', '/api/member/satin-alma-olcumu', '/api/member/veri-talebi', '/api/member/odeme-onay', '/odeme'];
   if (memberPaths.includes(parsed.pathname)) {
     res.setHeader('Cache-Control', 'no-store');
     if (req.method !== 'GET' && req.method !== 'HEAD' && !adminOriginGecerli(req)) { jsonResponse(res, 403, { error: 'İstek kaynağı doğrulanamadı' }); return; }
@@ -487,7 +514,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (parsed.pathname === '/uyelik' || parsed.query.devam !== '1') {
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','X-Frame-Options':'DENY'});
-        res.end(req.method==='HEAD'?undefined:membershipPage);return;
+        res.end(req.method==='HEAD'?undefined:membershipPage.replace('__MEMBER_VIEW__',members.viewId(req)));return;
       }
     }
     if (parsed.pathname === '/odeme' || parsed.pathname === '/api/odeme-token') {
@@ -520,7 +547,6 @@ const server = http.createServer(async (req, res) => {
     const transactionId = 'kh_' + crypto.createHash('sha256').update('KomisyonHesap analytics receipt:' + String(receipt._id)).digest('hex').slice(0, 32);
     jsonResponse(res, 200, { purchase: { transactionId, currency: 'TRY', value, tax: Math.round((total - value) * 100) / 100, total } }); return;
   }
-  if (parsed.pathname === '/api/member/cikis' && req.method === 'POST') { await members.logout(req, res); jsonResponse(res, 200, { ok: true }); return; }
   if (parsed.pathname === '/api/member/odeme-onay' && req.method === 'POST') {
     const body = await getBody(req);
     if (body.version !== legal.VERSION) { jsonResponse(res, 400, { error: 'Güncel belgeleri inceleyip kabul edin' }); return; }
@@ -651,6 +677,7 @@ const server = http.createServer(async (req, res) => {
     if (body.termsVersion !== legal.VERSION) { jsonResponse(res, 400, { error: 'Kullanım koşullarını okuyup kabul edin' }); return; }
     const user = { ad: body.ad.trim(), email: body.email.trim().toLowerCase(), passwordHash: await hashPassword(body.sifre), premium: false, kayitTarihi: new Date(), odemeTarihi: null, uyelikBitis: null, loginCount: 0, termsVersion: body.termsVersion, termsAcceptedAt: new Date(), privacyNoticeVersion: '2026-11-18' };
     const inserted = await db.collection('users').insertOne(user); user._id = inserted.insertedId;
+    customerPanel.invalidate(req);
     await members.issue(req, res, user, false);
     jsonResponse(res, 200, { ok: true, user: publicMember(user) }); return;
   }
@@ -660,6 +687,7 @@ const server = http.createServer(async (req, res) => {
     const user = await findMember(body.email);
     if (!(await checkPassword(db, user, body.sifre))) { jsonResponse(res, 401, { error: 'E-posta veya şifre hatalı' }); return; }
     await db.collection('users').updateOne({ _id: user._id }, { $inc: { loginCount: 1 } });
+    customerPanel.invalidate(req);
     await members.issue(req, res, user, body.remember === true);
     jsonResponse(res, 200, { ok: true, user: publicMember(user) }); return;
   }
@@ -914,7 +942,7 @@ const server = http.createServer(async (req, res) => {
     if (!validPassword(body.yeniSifre)) { jsonResponse(res, 400, { error: 'Yeni şifre en az 8 karakter olmalı' }); return; }
     if (!(await checkPassword(db, user, body.eskiSifre))) { jsonResponse(res, 401, { error: 'Mevcut şifre hatalı' }); return; }
     await db.collection('users').updateOne({ _id: user._id }, { $set: { passwordHash: await hashPassword(body.yeniSifre) }, $unset: { sifre: '' } });
-    await members.revoke(user.email); await members.issue(req, res, user, false);
+    await members.revoke(user.email); customerPanel.invalidate(req); await members.issue(req, res, user, false);
     jsonResponse(res, 200, { ok: true }); return;
   }
 
@@ -1177,7 +1205,7 @@ async function sifirla(){
     let yazilar = [];
     if (db) yazilar = await db.collection('blog').find({})
       .project({ icerik: 0, faq: 0 }).sort({ tarih: -1 }).toArray();
-    yazilar = mergeEditorialList(yazilar).slice(0, 30);
+    yazilar = mergeEditorialList(yazilar).slice(0, 30).map(publicPost);
     res.writeHead(200, { 'Content-Type': 'application/json', 'X-Blog-Publishing': 'repository-v1' });
     res.end(JSON.stringify(yazilar));
     return;
@@ -1194,7 +1222,7 @@ async function sifirla(){
     let yazilar = [];
     await waitForDb();
     if (db) yazilar = await db.collection('blog').find({}).project({ icerik: 0 }).sort({ tarih: -1 }).toArray();
-    yazilar = mergeEditorialList(yazilar).slice(0, 50);
+    yazilar = mergeEditorialList(yazilar).slice(0, 50).map(publicPost);
     const kartlar = yazilar.length ? yazilar.map(y => `
       <a href="/blog/${blogEsc(y.slug)}" style="display:block;background:#fff;border:1px solid rgba(0,0,0,.07);border-radius:16px;overflow:hidden;text-decoration:none;color:inherit;box-shadow:0 10px 30px -20px rgba(0,0,0,.3);transition:transform .18s">
         ${y.kapak ? `<img src="${blogEsc(y.kapak)}" alt="${blogEsc(y.baslik)}" style="width:100%;height:180px;object-fit:cover" loading="lazy">` : ''}
@@ -1271,14 +1299,15 @@ async function sifirla(){
         + '<div class="bwrap" style="text-align:center"><h1 style="font-family:Plus Jakarta Sans,sans-serif">Yazı bulunamadı</h1><p style="margin-top:12px"><a href="/blog">← Tüm yazılar</a></p></div>' + BLOG_FOOT);
       return;
     }
-    const canonical = 'https://komisyonhesap.com/blog/' + encodeURIComponent(String(y.slug || ''));
     const isAdvantageGuide = slug === ADVANTAGE_SLUG;
-    const seoBaslik = isAdvantageGuide ? ADVANTAGE_TITLE : blogSeoBaslik(y.baslik);
-    const seoAciklama = isAdvantageGuide ? ADVANTAGE_DESCRIPTION : blogSeoAciklama(y);
-    const articleContent = isAdvantageGuide ? String(y.icerik || '').replace(
+    const guide = isAdvantageGuide ? String(y.icerik || '').replace(
       /komisyonhesap’ın ücretsiz demosunu kredi kartı girmeden deneyebilir, sistemin nasıl çalıştığını örnek ürünlerle görebilirsiniz\. Kendi Trendyol ürünlerinizi Excel ile yükleyip sınırsız analiz etmek için Premium üyeliğe geçebilirsiniz\.(?:\s+Hemen deneyin: https:\/\/komisyonhesap\.com\/?)?/,
       'Üç teklifin örnek hesabını bu sayfada inceleyebilir, kendi ürünlerinizi otomatik almak için [Premium hesabınızı](/?kayit=1&from=advantage_example) oluşturabilirsiniz.'
     ) : y.icerik;
+    y = publicPost({ ...y, icerik: guide });
+    const canonical = 'https://komisyonhesap.com/blog/' + encodeURIComponent(String(y.slug || ''));
+    const seoBaslik = isAdvantageGuide ? ADVANTAGE_TITLE : blogSeoBaslik(y.baslik);
+    const seoAciklama = isAdvantageGuide ? ADVANTAGE_DESCRIPTION : blogSeoAciklama(y);
     const blogJsonLd = `<script type="application/ld+json">${guvenliJsonLd({
       '@context': 'https://schema.org', '@type': 'BlogPosting', headline: isAdvantageGuide ? ADVANTAGE_TITLE : y.baslik,
       description: seoAciklama, image: y.kapak || undefined, datePublished: y.tarih,
@@ -1316,7 +1345,7 @@ async function sifirla(){
         ${isAdvantageGuide ? '<p style="margin:0 0 24px">Kampanyasız fiyatınızı da kontrol etmek için <a href="/trendyol-komisyon-hesaplama?rehber=avantaj">tek ürün komisyon ve kâr hesabını</a> açın.</p>' : ''}
         ${y.kapak ? `<img src="${blogEsc(y.kapak)}" alt="${blogEsc(y.baslik)}" style="width:100%;border-radius:16px;margin-bottom:28px">` : ''}
         ${sellerCard}
-        <div class="bbody" style="font-size:17px;color:#3A2E24">${blogIcerikRender(articleContent)}</div>
+        <div class="bbody" style="font-size:17px;color:#3A2E24">${blogIcerikRender(y.icerik)}</div>
         <nav aria-label="İlgili hesaplama araçları" style="margin-top:28px;padding:20px;border:1px solid #E8E2DA;border-radius:12px;line-height:1.9">
           <strong>Bu rehberi kendi rakamlarınızla uygulayın</strong><br>
           <a href="/trendyol-komisyon-hesaplama">Trendyol komisyon ve net kâr hesaplama</a> ·
@@ -1331,7 +1360,7 @@ async function sifirla(){
           <div style="font-family:'Plus Jakarta Sans',sans-serif;font-size:22px;font-weight:800;color:#221A12;margin-bottom:8px">Önce tek ürünü ücretsiz hesapla, sonra mağazanı bağla</div>
           <div style="color:#6B5E50;margin-bottom:18px">Komisyon, KDV, %1 stopaj, kargo ve hizmet bedeli sonrası net kârını gör. Premium ile Trendyol ürünlerin otomatik gelir.</div>
           <a href="/?kayit=1&amp;from=blog_guide" style="display:inline-block;padding:13px 28px;border-radius:12px;background:linear-gradient(180deg,#FF9A42,#F27A1A);color:#fff!important;font-weight:800;text-decoration:none!important">Premium hesap oluştur →</a>
-          <p style="font-size:13px;margin-top:12px;color:#6B5E50">Kredi kartı gerekmez · Otomatik ödeme yok · Deneme sonrası yıllık 1.500 TL KDV dahil</p>
+          <p style="font-size:13px;margin-top:12px;color:#6B5E50">Premium üyelik yıllık 1.500 TL (KDV dâhil) · Otomatik yenileme yok</p>
         </div>
       </article>
       <style>.bbody h2{font-family:'Plus Jakarta Sans',sans-serif;font-size:26px;font-weight:800;color:#221A12;margin:34px 0 14px}.bbody h3{font-family:'Plus Jakarta Sans',sans-serif;font-size:20px;font-weight:700;color:#221A12;margin:26px 0 10px}.bbody p{margin:0 0 18px}.bbody ul{margin:0 0 18px;padding-left:24px}.bbody li{margin-bottom:8px}</style>`
@@ -1559,7 +1588,7 @@ odemeSayfasiYukle();
 </body>
 </html>`;
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(odemeHtml);
+    res.end(req.method==='HEAD'?undefined:odemeHtml.replace('<head>','<head><script src="/member-session.js" data-private="checkout" data-view="'+members.viewId(req)+'"></script>'));
     return;
   }
 

@@ -32,6 +32,26 @@ async function bodyBytes(req, limit = 1048576) {
 }
 function createCustomerPanel({ getDb, members, fetchImpl = globalThis.fetch, enabled = true }) {
   const sessions = new Map(), pending = new Map();
+  // The panel cookie is server-side only. Discard it on logout even if the remote service is offline.
+  async function endRemote(cookie) {
+    if (!cookie) return;
+    try {
+      await fetchImpl(UPSTREAM+'/_api/auth/logout', {
+        method:'POST', headers:{Cookie:cookie, Origin:ISSUER, 'Content-Type':'application/json','sec-fetch-site':'same-origin'},
+        body:'{}',redirect:'error',signal:AbortSignal.timeout(4000)
+      });
+    } catch { /* Remote sessions have their own short expiry. */ }
+  }
+  function invalidate(req) {
+    const key=sessionKey(req);
+    if (!key) return;
+    const cached=sessions.get(key);
+    sessions.delete(key);
+    pending.delete(key);
+    if (cached) void endRemote(cached.cookie);
+    const db=getDb();
+    if (db) void db.collection('panelExchangeCodes').deleteMany({sessionKey:key}).catch(()=>{});
+  }
   let indexedDb;
   const reply = (res, status, error) => {
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow' });
@@ -51,7 +71,7 @@ function createCustomerPanel({ getDb, members, fetchImpl = globalThis.fetch, ena
     if (pending.has(key)) return pending.get(key);
     const work = (async () => {
       const code = 'khp_' + crypto.randomBytes(32).toString('hex');
-      await (await codes()).insertOne({ _id: digest(code), subject: String(member._id), email: member.email, expiresAt: new Date(Date.now() + 60000) });
+      await (await codes()).insertOne({ _id: digest(code), sessionKey:key, subject: String(member._id), email: member.email, expiresAt: new Date(Date.now() + 60000) });
       const response = await fetchImpl(UPSTREAM + '/_api/memberBridge', {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'Origin': ISSUER, 'sec-fetch-site': 'same-origin' },
         body: JSON.stringify({ code }), redirect: 'error', signal: AbortSignal.timeout(20000)
@@ -59,6 +79,9 @@ function createCustomerPanel({ getDb, members, fetchImpl = globalThis.fetch, ena
       if (!response.ok) throw Error('bridge_failed');
       const cookie = response.headers.get('set-cookie')?.match(/kh_customer_session=[^;\s,]+/)?.[0];
       if (!cookie) throw Error('bridge_session_missing');
+      if (pending.get(key)!==work) {
+        void endRemote(cookie); throw Error('session_ended');
+      }
       sessions.set(key, { cookie, until: Date.now() + 10 * 60000, subject: String(member._id) });
       if (sessions.size > 2000) sessions.delete(sessions.keys().next().value);
       return cookie;
@@ -74,6 +97,10 @@ function createCustomerPanel({ getDb, members, fetchImpl = globalThis.fetch, ena
     if (typeof data?.code !== 'string' || !/^khp_[a-f0-9]{64}$/.test(data.code)) return reply(res, 401, 'Geçersiz bağlantı.');
     const row = await (await codes()).findOneAndDelete({ _id: digest(data.code), expiresAt: { $gt: new Date() } });
     if (!row) return reply(res, 401, 'Bağlantının süresi doldu.');
+    if (row.sessionKey && members.viewId) {
+      const login = await getDb().collection('memberSessions').findOne({ _id: row.sessionKey, email: row.email, expiresAt: { $gt: new Date() } });
+      if (!login) return reply(res,401,'Oturum sona erdi.');
+    }
     const member = await getDb().collection('users').findOne({ email: row.email });
     if (!member || String(member._id) !== row.subject || !paidPanelAccess(member)) return reply(res, 403, 'Aktif ücretli üyelik gerekli.');
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' });
@@ -127,6 +154,14 @@ function createCustomerPanel({ getDb, members, fetchImpl = globalThis.fetch, ena
         method: req.method, headers, body, redirect: 'manual', signal: AbortSignal.timeout(45000)
       });
       if (response.status === 401 && key) sessions.delete(key);
+      if (key && response.ok) {
+        const active = await members.member(req);
+        if (!active || String(active._id)!==String(member._id) || !paidPanelAccess(active)) {
+          await response.body?.cancel().catch(()=>{});
+          sessions.delete(key);
+          reply(res,active?403:401,'Oturum sona erdi.');return true;
+        }
+      }
       if (page && !response.ok) throw Error('panel_unavailable');
       const out = { 'Content-Type': response.headers.get('content-type') || 'application/octet-stream', 'Cache-Control': asset ? 'public, max-age=3600' : 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow, noarchive', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'SAMEORIGIN' };
       // Restrict the credential form to first-party scripts and same-origin API calls.
@@ -136,6 +171,13 @@ function createCustomerPanel({ getDb, members, fetchImpl = globalThis.fetch, ena
         const target = new URL(response.headers.get('location') || '/', UPSTREAM);
         if (target.origin !== UPSTREAM) throw Error('unexpected_redirect');
         out.Location = target.pathname === '/' ? '/panel' + target.search : target.pathname + target.search;
+      }
+      if (page && req.method==='GET' && members.viewId && out['Content-Type'].includes('text/html')) {
+        const tag = '<script src="/member-session.js" data-private="panel" data-view="'+members.viewId(req)+'"></script>';
+        const html=await response.text();
+        delete out.etag;
+        res.writeHead(response.status,out);
+        res.end(html.replace('<head>','<head>'+tag));return true;
       }
       res.writeHead(response.status, out);
       if (req.method === 'HEAD' || !response.body || [204, 304].includes(response.status)) res.end();
@@ -152,7 +194,7 @@ function createCustomerPanel({ getDb, members, fetchImpl = globalThis.fetch, ena
       return true;
     }
   }
-  return async function customerPanel(req, res, pathname) {
+  async function customerPanel(req, res, pathname) {
     try {
       if (pathname === '/api/customer-panel/exchange') { await exchange(req, res); return true; }
       return await proxy(req, res, pathname);
@@ -160,6 +202,8 @@ function createCustomerPanel({ getDb, members, fetchImpl = globalThis.fetch, ena
       reply(res, 503, 'Üyelik doğrulanamadı. Lütfen tekrar deneyin.');
       return true;
     }
-  };
+  }
+  customerPanel.invalidate=invalidate;
+  return customerPanel;
 }
 module.exports = { createCustomerPanel, UPSTREAM, sessionKey, sameOrigin };

@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<!-- build: v3.0 -->
+<!-- build: v3.1 -->
 <html lang="tr" prefix="og: https://ogp.me/ns#">
 <head>
 <!-- Google tag: olayları hemen sıraya alır, ağ dosyasını ilk ekran çizildikten sonra yükler. -->
 <script src="/privacy.js"></script>
+<script defer src="/member-session.js"></script>
 <script src="/legal-content.js"></script>
 <script defer src="/seller-sharing.js"></script>
 <meta charset="UTF-8">
@@ -243,13 +244,6 @@ body > nav{
   padding:5px 14px 5px 6px;
   background:var(--bg2);border-radius:var(--r4);border:1px solid var(--border);
 }
-.user-avatar{
-  width:28px;height:28px;border-radius:50%;
-  background:var(--or);
-  display:flex;align-items:center;justify-content:center;
-  font-size:12px;font-weight:800;color:#fff;
-}
-.user-name{font-size:13px;font-weight:600;color:var(--text)}
 .btn-logout-sm{
   background:transparent;border:none;color:var(--t3);
   font-size:12px;cursor:pointer;padding:0;font-family:'Inter',sans-serif;
@@ -315,7 +309,11 @@ footer{background:linear-gradient(180deg,#0D1117 0%,#090D13 100%);padding:0;marg
   #auth-btns{gap:6px!important}
   #auth-btns button{padding:8px 14px!important;font-size:13px!important}
   #nav-dashboard-btn{padding:8px 14px!important;font-size:13px!important}
-  .user-name{max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .user-pill{background:none;gap:6px;padding:0;border:0}
+  .nav-right{gap:6px}
+  .user-pill .btn-logout-sm{font-size:12px;margin:0!important}
+  .user-pill .btn-logout-sm:first-child{display:none}
+  .btn-logout-sm{min-height:36px}
 }
 @media(max-width:400px){
   .logo img{width:112px}
@@ -935,9 +933,7 @@ footer.kh-footer::before{display:none}
       <a class="nav-link" href="#iletisim">İletişim</a>
     </div>
     <div class="nav-right" id="nav-right">
-      <div class="user-pill" id="user-pill" style="display:none">
-        <div class="user-avatar" id="user-av">U</div>
-        <span class="user-name" id="user-name"></span>
+      <div class="user-pill" id="user-pill" style="display:none" aria-label="Üyelik">
         <button class="btn-logout-sm" onclick="location.assign('/uyelik')" style="color:var(--or);margin-right:4px">Hesabım</button>
         <button class="btn-logout-sm" onclick="logout()">Çıkış</button>
       </div>
@@ -967,7 +963,7 @@ footer.kh-footer::before{display:none}
       <div>
         <div class="khm-badge"><i></i>Trendyol satıcıları için akıllı kârlılık paneli</div>
         <h1>Trendyol Kâr Hesaplama<br><em>API ile Otomatik Analiz</em></h1>
-        <p class="khm-lead"><strong style="color:#14110E">Satış yaparken zarar etme.</strong> Trendyol mağazanı bağla ve alış maliyetlerini gir. Komisyon, KDV, %1 stopaj ve hizmet bedeli dâhil <strong style="color:#14110E">gerçek net kârını</strong> saniyeler içinde gör.</p>
+        <p class="khm-lead"><strong style="color:#14110E">Satış yaparken zarar etme.</strong> Trendyol mağazanı bağla ve alış maliyetlerini gir. Komisyon, KDV, %1 stopaj ve hizmet bedeli dâhil <strong style="color:#14110E">ürün bazında kârını</strong> incele.</p>
 
         <div class="khm-ticks">
           <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="11" fill="#16A34A"/><path d="M7 12.4l3.2 3.1L17 8.7" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Kurulum gerektirmez</span>
@@ -1488,19 +1484,15 @@ let currentUser=null;
 function goHome(){window.scrollTo({top:0,behavior:'smooth'});}
 function goApp(){location.assign('/panel');}
 function uyeOlVeyaOde(){openAuth('kayit');}
-function notifyOtherTabs(key){try{localStorage.setItem(key,String(Date.now()));}catch{}}
+function notifyOtherTabs(key){window.KHMember?.broadcast(key);}
 function enterMember(user){
   if(!user)throw Error('Üyelik bilgisi alınamadı');
   notifyOtherTabs('kh-login');
   location.replace(user.panelAccess===true?'/panel':'/odeme');
 }
 async function logout(){
-  try{
-    const r=await fetch('/api/member/cikis',{method:'POST',credentials:'same-origin'});
-    if(!r.ok&&r.status!==401)throw Error();
-    notifyOtherTabs('kh-exit');
-    location.replace('/');
-  }catch{toast('Çıkış yapılamadı. Tekrar deneyin.','error');}
+  if(!window.KHMember){location.reload();return;}
+  await window.KHMember.logout();
 }
 function trackCta(label){
   try{
@@ -1554,7 +1546,12 @@ function trackPurchaseConversion(){
 }
 
 function openAuth(tab){if(currentUser){goApp();return;}document.getElementById('auth-overlay').classList.add('open');switchAuth(tab);document.getElementById('auth-error').style.display='none';}
-function closeAuth(){document.getElementById('auth-overlay').classList.remove('open');}
+function closeAuth(){
+  document.getElementById('auth-overlay').classList.remove('open');
+  for(const id of ['giris-sifre','kayit-sifre']){
+    const el=document.getElementById(id);el.value='';el.type='password';
+  }
+}
 function closeAuthOutside(e){if(e.target===document.getElementById('auth-overlay'))closeAuth();}
 function switchAuth(tab){
   document.querySelector('.kauth-title').textContent=tab==='kayit'?'Hesap oluştur':'Panel girişi';
@@ -1582,17 +1579,22 @@ async function sifremiUnuttum(){
   }catch(e){showAuthError('Talep gönderilemedi. Bir süre sonra tekrar deneyin.');}
 }
 
+let signingIn=false;
 async function girisYap(){
+  if(signingIn)return;
   const email=document.getElementById('giris-email').value.trim();
   const sifre=document.getElementById('giris-sifre').value;
   if(!email||!sifre){showAuthError('E-posta ve şifre gerekli');return;}
   showAuthError('');
+  const button=document.querySelector('#auth-form-giris .btn-auth');
+  signingIn=true; button.disabled=true;
   try{
     const r=await fetch(PROXY+'/api/giris',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,sifre,remember:!!document.getElementById('beni-hatirla')?.checked})});
     const d=await r.json();
     if(!r.ok){showAuthError(d.error||'Giriş başarısız');return;}
     enterMember(d.user);
   }catch(e){showAuthError('Sunucu yanıt vermiyor. Birkaç saniye bekleyip tekrar deneyin.');}
+  finally{signingIn=false;button.disabled=false;}
 }
 
 let kayitIslemSuruyor=false;
@@ -1669,37 +1671,54 @@ async function iletisimGonder(){
   }
 }
 
-async function loadUser(){
+// The public navigation needs an access flag only. Never put a customer's identity here.
+const publicActions=Array.from(document.querySelectorAll('[onclick*="openAuth(\'kayit\')"]'),el=>[el,el.innerHTML]);
+let intentConsumed=false;
+function showGuest(){
+  currentUser=null;
+  document.getElementById('auth-btns').style.display='flex';
+  document.getElementById('user-pill').style.display='none';
+  document.getElementById('nav-dashboard-btn').style.display='none';
+  for(const [el,original] of publicActions)el.innerHTML=original;
+}
+window.addEventListener('kh-reset',()=>{showGuest();closeAuth();showAuthError('');});
+async function loadUser(state){
   const qs=new URLSearchParams(location.search);
   const signup=qs.get('trial')==='1'||qs.has('kayit')||location.hash==='#auth-form-kayit';
   const login=qs.get('panel')==='api'||location.hash==='#auth-form-giris';
   const result=qs.get('odeme');
-  try{
-    const response=await fetch('/api/member/oturum',{credentials:'same-origin',cache:'no-store'});
-    if(response.ok)currentUser=(await response.json()).user;
-    else if(response.status!==401)throw Error();
-  }catch{
-    if(signup||login||result)toast('Oturum kontrol edilemedi. Tekrar giriş yapın.','error');
-  }
-  if(!currentUser){
-    if(login||signup||result)openAuth(signup?'kayit':'giris');
-    if(result)showAuthError('Ödeme durumunu kontrol etmek için giriş yapın.');
+  const initial=!intentConsumed;
+  intentConsumed=true;
+  if(!state.active){
+    showGuest();
+    if(initial&&(login||signup||result)){
+      openAuth(signup?'kayit':'giris');
+      if(result)showAuthError('Ödeme durumunu kontrol etmek için giriş yapın.');
+      if(state.unavailable)showAuthError('Oturum kontrol edilemedi. Lütfen tekrar giriş yapın.');
+    }
     return;
   }
-  if(result==='basarili'&&currentUser.panelAccess)await trackPurchaseConversion();
-  if(result&&!currentUser.panelAccess){location.replace('/odeme?durum=basarisiz');return;}
-  if(login||signup||result){enterMember(currentUser);return;}
+  if(!initial&&currentUser?.panelAccess===state.panelAccess)return;
+  currentUser={panelAccess:state.panelAccess===true};
+  if(initial&&(login||signup||result)){
+    const selected=currentUser;
+    if(result==='basarili'&&selected.panelAccess)await trackPurchaseConversion();
+    if(selected!==currentUser)return;
+    location.replace(selected.panelAccess?'/panel':result?'/odeme?durum=basarisiz':'/odeme');
+    return;
+  }
+  closeAuth();
   document.getElementById('auth-btns').style.display='none';
   document.getElementById('user-pill').style.display='flex';
-  document.getElementById('nav-dashboard-btn').style.display='inline-flex';
-  document.getElementById('user-name').textContent=currentUser.ad||'Üye';
-  document.getElementById('user-av').textContent=(currentUser.ad||'Ü').slice(0,1).toLocaleUpperCase('tr-TR');
-  document.querySelectorAll('[onclick*="openAuth(\'kayit\')"]').forEach(el=>{el.textContent=currentUser.panelAccess?'Panelime git':'Ödemeye geç';});
+  const button=document.getElementById('nav-dashboard-btn');
+  button.style.display='inline-flex';
+  button.textContent=currentUser.panelAccess?'Panelim ↗':'Ödeme ↗';
+  for(const [el] of publicActions)el.textContent=currentUser.panelAccess?'Panelime git':'Ödemeye geç';
 }
-window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
-window.addEventListener('storage',e=>{if(['kh-exit','kh-login'].includes(e.key))location.replace('/');});
+window.addEventListener('kh-status',e=>loadUser(e.detail));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePolicy();closeAuth();}});
-loadUser();
+if(window.KHMember)window.KHMember.check();
+else loadUser({active:false,unavailable:true});
 </script>
 <!-- ── Landing tasarım animasyonları (hesaplama mantığından bağımsız) ── -->
 <script>

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
+<script src="/member-session.js" data-private="billing" data-view="__MEMBER_VIEW__"></script>
 <script src="/privacy.js"></script>
 <title>Üyelik ve ödeme | KomisyonHesap</title>
 <style>
@@ -118,15 +119,19 @@ form('checkout',async data=>{
  location.assign('/odeme?devam=1');
  return 'Ödeme ekranına yönlendiriliyorsunuz…';
 });
-form('password',async data=>{await api('/api/sifre-degistir',data);$('password').reset();return 'Şifreniz değiştirildi.'});
+form('password',async data=>{
+ await api('/api/sifre-degistir',data);$('password').reset();
+ window.KHMember.broadcast('kh-login');location.replace('/uyelik?sifre=guncellendi');
+ return 'Şifreniz değiştirildi.';
+});
 form('billing',async data=>{await api('/api/fatura/kaydet',{fatura:data});return 'Fatura bilgileriniz kaydedildi.'});
 form('privacy',async data=>{const r=await api('/api/member/veri-talebi',data);return 'Başvurunuz alındı. Takip numarası '+r.ticket});
-$('logout').onclick=async()=>{
- try{await api('/api/member/cikis',{});try{localStorage.setItem('kh-exit',String(Date.now()))}catch{}location.replace('/')}
- catch{$('identity').textContent='Çıkış yapılamadı. Tekrar deneyin.'}
-};
-window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-window.addEventListener('storage',e=>{if(['kh-login','kh-exit'].includes(e.key))location.reload()});
+$('logout').onclick=()=>window.KHMember.logout();
+window.addEventListener('kh-reset',()=>{
+  $('identity').textContent='';$('content').hidden=$('settings').hidden=true;
+  $('headline').textContent='Oturum kontrol ediliyor…';
+  for(const form of document.forms)form.reset();
+});
 (async()=>{
  try{
   const {user}=await api('/api/member/oturum');
@@ -141,6 +146,11 @@ window.addEventListener('storage',e=>{if(['kh-login','kh-exit'].includes(e.key))
   for(const [k,v] of Object.entries(user.fatura||{})){
    const el=$('billing').elements.namedItem(k);
    if(el&&typeof v==='string')el.value=v;
+  }
+  if(new URLSearchParams(location.search).get('sifre')==='guncellendi'){
+    $('password').closest('details').open=true;
+    $('password').querySelector('output').textContent='Şifreniz güncellendi.';
+    history.replaceState(null,'','/uyelik');
   }
   $('content').hidden=$('settings').hidden=false;
  }catch{$('headline').textContent='Üyelik bilgileri alınamadı.';$('identity').textContent='Sayfayı yenileyip tekrar deneyin.'}

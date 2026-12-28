@@ -73,19 +73,29 @@ function createMemberSecurity(getDb) {
     const token = (req.headers.cookie || '').split(';').map(s => s.trim()).find(s => s.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1);
     return token && /^[a-f0-9]{64}$/.test(token) ? hash(token) : null;
   }
-  function cookie(token, age) { return COOKIE + '=' + token + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + age; }
+  // This value only identifies stale tabs. It cannot authenticate a request.
+  function viewId(req) {
+    const id = sessionId(req);
+    return id ? hash('member-view/' + id).slice(0,32) : '';
+  }
+  function cookie(token, age) {
+    const base=COOKIE+'='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax';
+    return age==null ? base : base+'; Max-Age='+age+(age===0?'; Expires=Thu, 01 Jan 1970 00:00:00 GMT':'');
+  }
   async function issue(req, res, user, remember = false) {
     const db = getDb(), previous = sessionId(req), token = crypto.randomBytes(32).toString('hex');
     if (previous) await db.collection('memberSessions').deleteOne({ _id: previous });
     const ms = remember ? 30 * 86400000 : HOURS;
     await db.collection('memberSessions').insertOne({ _id: hash(token), email: user.email, createdAt: new Date(), expiresAt: new Date(Date.now() + ms) });
-    res.setHeader('Set-Cookie', cookie(token, ms / 1000));
+    res.setHeader('Set-Cookie', cookie(token, remember ? ms / 1000 : null));
   }
   async function member(req) {
     const db = getDb(), id = sessionId(req);
     if (!db || !id) return null;
     const session = await db.collection('memberSessions').findOne({ _id: id, expiresAt: { $gt: new Date() } });
-    return session ? db.collection('users').findOne({ email: session.email }) : null;
+    if (!session) return null;
+    req.memberExpiresAt = new Date(session.expiresAt).getTime();
+    return db.collection('users').findOne({ email: session.email });
   }
   async function logout(req, res) {
     const id = sessionId(req), db = getDb();
@@ -93,6 +103,6 @@ function createMemberSecurity(getDb) {
     res.setHeader('Set-Cookie', cookie('', 0));
   }
   async function revoke(email) { await getDb().collection('memberSessions').deleteMany({ email }); }
-  return { allow, issue, member, logout, revoke };
+  return { allow, issue, member, logout, revoke, viewId };
 }
 module.exports = { hashPassword, verifyPassword, checkPassword, migrateLegacyPasswords, publicMember, paidPanelAccess, createMemberSecurity };
