@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Mağazam · KomisyonHesap</title>
+<link rel="stylesheet" href="/native-panel.css">
+<script src="/confirm-operation.js"></script>
+<script src="/member-session.js" data-private="panel" data-view="__VIEW__"></script>
+<script src="/native-panel.js" defer></script>
+</head>
+<body>
+<aside>
+<a class="brand" href="/satici-paneli"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#5de5c2"/><path d="M10 10v16m1-6 13-11m-8 8 9 9" stroke="#102c37" stroke-width="4" stroke-linecap="round"/></svg>Komisyon<span>Hesap</span></a>
+<nav aria-label="Mağaza">
+<a href="#ozet"><i data-icon="tiles"></i>Genel bakış</a>
+<a href="#siparisler"><i data-icon="bag"></i>Siparişler</a>
+<a href="#maliyet"><i data-icon="tag"></i>Alış fiyatları</a>
+<a href="#baglanti"><i data-icon="link"></i>API bağlantısı</a>
+</nav>
+<footer><a href="/panel?klasik=1">Önceki panel ↗</a><a href="/uyelik">Hesabım ve üyelik ↗</a></footer>
+</aside>
+<main>
+<header>
+<div><small id="shop">TRENDYOL</small><h1 id="title">Genel bakış</h1></div>
+<div class="tools"><small id="updated"></small><button type="button" id="sync" hidden><i data-icon="refresh"></i>Güncelle</button></div>
+</header>
+<p id="notice" role="status" aria-live="polite">Mağaza kayıtları açılıyor…</p>
+<div id="dates" hidden><div id="periods" role="group" aria-label="Sipariş tarihi"></div><small id="range"></small></div>
+<section id="ozet" hidden>
+<h2>Sipariş tarihine göre mağaza özeti</h2>
+<div id="totals" class="totals"></div>
+<div class="box"><h2>Giderler ve kesintiler</h2>
+<div id="deductions" class="deductions"></div>
+<div class="between"><h3>İşlem tarihine göre diğer hareketler</h3><small>Ayrı gösterilir</small></div>
+<div id="other" class="deductions"></div>
+<small>Toplu finans kayıtları siparişlere dağıtılmaz. Bu hareketler sipariş kârına ayrıca eklenmez veya kârdan düşülmez.</small>
+</div>
+<details class="box"><summary>Finans kontrolleri ve faturalar</summary><div id="checks"></div></details>
+<details class="box" open><summary>Günlük satışlar</summary><div id="daily"></div></details>
+</section>
+<section id="siparisler" hidden>
+<div class="filters"><input type="search" id="search" aria-label="Sipariş ara" placeholder="Sipariş no, barkod veya ürün adı">
+<select id="state" aria-label="Sipariş durumu"><option value="active">Aktif siparişler</option><option value="sent">Yolda</option><option value="done">Teslim edildi</option><option value="open">Finans bekleyen</option><option value="matched">Kargo faturası eşleşen</option><option value="waiting">Kargo faturası bekleyen</option><option value="conflict">Kargo kontrolü gereken</option><option value="void">İade ve iptal</option><option value="all">Tüm siparişler</option></select></div>
+<p class="between" id="count"></p><div id="orders" class="cards"></div>
+<button id="more" class="light" hidden>Daha fazla göster</button>
+</section>
+<section id="maliyet" hidden>
+<div class="box">
+<h2>Ürün alış maliyeti</h2>
+<p>Satış gününde geçerli olan KDV dahil birim maliyeti gir. Önceki satışlar için fiyatın geçerli olduğu ilk tarihi seç.</p>
+<form id="cost">
+<label>Ürün barkodu<input name="sku" required list="items" maxlength="200" autocomplete="off"></label><datalist id="items"></datalist>
+<label>KDV dahil birim fiyat (TL)<input name="unit" inputmode="decimal" required placeholder="0,00"></label>
+<label>Alış KDV oranı (%)<input name="vat" type="number" min="0" max="100" step="0.01" required></label>
+<label>Başlangıç tarihi<input name="since" type="date" required></label>
+<button>Fiyatı kaydet</button></form></div>
+<div class="box"><h2>Kayıtlı alış fiyatları</h2><div id="history"></div></div>
+</section>
+<section id="baglanti" hidden>
+<div class="box connect">
+<h2 id="connectionTitle">Trendyol mağazanı bağla</h2>
+<p id="connectionInfo">İlk bağlantıda ürünler, siparişler ve finans kayıtları bir kez alınır. Bundan sonra verileri Güncelle düğmesiyle yenileyebilirsin.</p>
+<button type="button" id="edit" class="light" hidden>API bilgilerini değiştir</button>
+<form id="connection" autocomplete="off" method="post" hidden>
+<label>Satıcı ID<input name="sellerId" inputmode="numeric" required pattern="[1-9][0-9]{0,19}" maxlength="20"></label>
+<label>API anahtarı (Key)<input type="password" name="key" autocomplete="new-password" required></label>
+<label>API gizli anahtarı (Secret)<input type="password" name="secret" autocomplete="new-password" required></label>
+<button id="connect">Mağazayı bağla</button>
+</form>
+<button type="button" id="disconnect" class="light" hidden>Bağlantıyı kaldır</button>
+</div>
+</section>
+<noscript>Mağaza panelini görüntülemek için JavaScript’i etkinleştir.</noscript>
+</main>
+</body></html>

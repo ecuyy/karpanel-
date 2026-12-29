@@ -133,6 +133,19 @@ function createCustomerPanel({ getDb, members, protection, fetchImpl = globalThi
         return true;
       }
     }
+    // New members start on the native panel. Existing accounts keep their previous
+    // dashboard until they connect here. The explicit legacy link remains available.
+    if (page && process.env.KH_SELLER_DATA_KEY && !new URL(req.url, ISSUER).searchParams.has('klasik')) {
+      const first = Date.parse(process.env.KH_SELLER_PANEL_FROM || '');
+      const created = new Date(member.kayitTarihi).getTime();
+      const activeNative = created >= first || await getDb().collection('khSellerLinks').findOne(
+        {_id:String(member._id)}, {projection:{_id:1}}
+      );
+      if (activeNative) {
+        res.writeHead(303,{Location:'/satici-paneli','Cache-Control':'private, no-store'});
+        res.end();return true;
+      }
+    }
     try {
       const changing=apiPath==='connection' && req.method==='POST';
       const body = req.method === 'POST' ? await bodyBytes(req, changing?8192:1048576) : undefined;
@@ -218,8 +231,13 @@ function createCustomerPanel({ getDb, members, protection, fetchImpl = globalThi
       return true;
     }
   }
+  // Native seller routes use the existing paid session and never create a bridge session.
+  const native = require('./native/router').createNative({
+    getDb, members, protection, enabled, sameOrigin, bodyBytes, master: process.env.KH_SELLER_DATA_KEY
+  });
   async function customerPanel(req, res, pathname) {
     try {
+      if (await native(req,res,pathname)) return true;
       if (pathname === '/api/customer-panel/exchange') { await exchange(req, res); return true; }
       return await proxy(req, res, pathname);
     } catch {

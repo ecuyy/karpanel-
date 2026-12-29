@@ -160,7 +160,7 @@
       if(leaving||signingOut)throw new DOMException('Oturum kapandı','AbortError');
       const headers=new Headers(init?.headers??(input instanceof Request?input.headers:undefined));
       headers.set('X-KH-View',expected);
-      if(area==='panel'&&u.pathname==='/_api/connection'&&init?.method?.toUpperCase()==='POST'){
+      if(area==='panel'&&(u.pathname==='/_api/connection'||u.pathname==='/api/satici/connection')&&init?.method?.toUpperCase()==='POST'){
         const action=JSON.parse(init.body).action;
         const ticket=await window.khConfirmOperation?.(action);
         if(!ticket||leaving||signingOut)return Response.json({error:'İşlem iptal edildi. Bağlantı değişmedi.'},{status:403});
@@ -169,7 +169,7 @@
       const r=await request(input,{...init,headers});
       if(r.headers.get('X-KH-Session')==='changed')leave('/');
       else if(r.status===401&&u.pathname==='/api/member/oturum')leave('/');
-      else if((r.status===401||r.status===403)&&u.pathname.startsWith('/_api/'))void check();
+      else if((r.status===401||r.status===403)&&(u.pathname.startsWith('/_api/')||u.pathname.startsWith('/api/satici/')))void check();
       if(leaving||signingOut)throw new DOMException('Oturum kapandı','AbortError');
       return r;
     };

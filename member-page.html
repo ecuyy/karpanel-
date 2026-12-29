@@ -192,6 +192,7 @@ output[data-ok]{background:var(--tint);color:var(--green)}
    <p class="footnote">Sonraki adımda bilgilerini kontrol edip iyzico’ya geçebilirsin.</p>
    <output aria-live="polite"></output>
   </form>
+  <a class="action" href="/satici-paneli" id="direct-seller" style="margin:16px 24px" hidden>Yeni satıcı paneli · Trendyol API →</a>
   <a href="/hesap-guvenligi" id="security-link"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v7c0 4 4 8 8 10 4-2 8-6 8-10V5ZM8.5 12l2.4 2.4 4.8-5"/></svg></span>Güvenlik Merkezi</a>
   <details id="invoice" name="preferences">
    <summary><span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21V3Zm4 5h6m-6 4h6"/></svg></span>Fatura bilgileri</summary>
@@ -349,6 +350,7 @@ function showMembership(user){
  $('mail-confirm').hidden=paid||!!user.emailVerified;
  $('checkout').hidden=paid||!user.emailVerified;
  $('resume').hidden=!paid;
+ const directSeller=document.getElementById('direct-seller');if(directSeller)directSeller.hidden=!paid;
  $('expiry').hidden=!(paid&&validEnd);
  if(paid&&validEnd){
   $('end').textContent=end.toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Istanbul'});
