@@ -263,9 +263,20 @@ function form(id,action){
  });
 }
 let proof='';
-$('resend-confirm').onclick=()=>{
- proof='';$('buyer-code').value='';$('buyer-code').required=false;$('resend-confirm').hidden=$('confirm-label').hidden=true;
- $('send-confirm').textContent='Doğrulama kodu al';$('send-confirm').click();
+$('resend-confirm').onclick=async()=>{
+ const send=$('send-confirm'),again=$('resend-confirm'),out=$('mail-confirm').querySelector('output');
+ if(send.disabled||again.disabled||cleared)return;
+ send.disabled=again.disabled=true;
+ out.removeAttribute('data-ok');out.textContent='Yeni kod isteniyor…';
+ try{
+  const response=await api('/api/member/eposta',{});
+  if(cleared)return;
+  if(response.verified){location.reload();return}
+  if(!response.challenge)throw Error('Kod gönderilemedi.');
+  proof=response.challenge;$('buyer-code').value='';$('buyer-code').focus();
+  out.setAttribute('data-ok','');out.textContent='Yeni kod gönderildi. Son gelen kodu gir.';
+ }catch(e){if(!cleared)out.textContent=e.message||'Lütfen tekrar dene.'}
+ finally{send.disabled=again.disabled=false}
 };
 form('mail-confirm',async data=>{
  const response=await api('/api/member/eposta',proof?{finish:true,challenge:proof,code:data.code.trim()}:{});

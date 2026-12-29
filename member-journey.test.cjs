@@ -91,3 +91,38 @@ test('demo links open individual items and edits, returns and reset stay inside 
  assert.match(id('breakdown').innerHTML,/İade etkisi/);
  id('reset').onclick();assert.equal(id('total').textContent,total);
 });
+
+test('registration form opens code step, completes once, then redirects an unpaid account',async()=>{
+ const a=await app(),home=fs.readFileSync(__dirname+'/karpanel.html','utf8');
+ const code=home.slice(home.indexOf('let kayitIslemSuruyor=false;'),home.indexOf('const POLICY_CONTENT'));
+ const nodes={},id=k=>nodes[k]??={classList:{add(){},remove(){}},setAttribute(){},querySelector:()=>id('action'),focus(){},value:''};
+ id('kayit-email').value=customer.email;id('kayit-sifre').value=customer.sifre;id('kayit-ad').value=customer.ad;id('kayit-kosul').checked=true;
+ id('action').innerHTML='Doğrulama kodu al';
+ let signed=0,account,error,headers;
+ const ctx={document:{getElementById:id},PROXY:'',showAuthError:e=>error=e,trackTrialStep(){},trackSignup(){signed++},enterMember:user=>account=user,
+  fetch:async(url,options)=>{
+   const r=await a.request(url,JSON.parse(options.body));
+   if(r.headers['Set-Cookie'])headers=session(r);
+   return {status:r.status,ok:r.status<300,json:async()=>JSON.parse(r.body)};
+  }};
+ vm.createContext(ctx);vm.runInContext(code,ctx);
+ await ctx.kayitOl();assert.equal(id('signup-check').hidden,false);
+ assert.equal(signed,0);assert(!headers);
+ await ctx.kayitOl(true);assert.match(error,/dakika/);
+ id('signup-pin').value=a.mailbox[0].code;await ctx.kayitOl();
+ assert.equal(signed,1);assert.equal(account.panelAccess,false);assert.equal(account.emailVerified,true);
+ assert.equal((await a.request('/panel',undefined,headers)).headers.Location,'/odeme');
+});
+test('payment confirmation screen keeps a valid code usable after premature resend',async()=>{
+ const page=fs.readFileSync(__dirname+'/member-page.html','utf8');
+ const code=page.slice(page.indexOf("let proof=''"),page.indexOf("function trackCheckout()"));
+ const a=await app(),h=session(await a.signup(customer));delete a.db.stores.users[0].emailVerifiedAt;
+ const nodes={},id=k=>nodes[k]??={querySelector:()=>id('out'),setAttribute(){},removeAttribute(){},scrollIntoView(){},focus(){}};
+ const ctx={$:id,form:(name,fn)=>ctx.submit=fn,cleared:false,api:async(path,body)=>{
+   const res=await a.request(path,body,h),data=JSON.parse(res.body);if(res.status>=400)throw Error(data.error);return data}};
+ vm.runInNewContext(code,ctx);
+ await ctx.submit({});const first=a.mailbox.at(-1).code;await id('resend-confirm').onclick();
+ assert.match(id('out').textContent,/dakika/);assert.equal(id('confirm-label').hidden,false);
+ await ctx.submit({code:first});assert.equal(id('mail-confirm').hidden,true);assert.equal(id('checkout').hidden,false);
+ assert.equal((await a.request('/api/member/odeme-onay',acceptance,h)).status,200);
+});

@@ -2551,24 +2551,23 @@ adminOturumunuYukle();
   res.end(JSON.stringify({ error: 'Endpoint bulunamadi' }));
 });
 
-// One non-transactional availability check for this checkout migration.
-// No card, customer, checkout session or payment is created. Never gate startup on this.
-async function checkCheckoutConnection(){
-  if(!process.env.RENDER_GIT_COMMIT||!iyzipay.installmentInfo)return;
+// Confirm the existing sender configuration once without sending a message.
+// A restricted send-only key may legitimately disallow this read.
+async function checkSenderDomain(){
+  if(!process.env.RENDER_GIT_COMMIT||!RESEND_API_KEY)return;
   const connection=await dbReady;
   if(!connection)return;
   const marker=await connection.collection('serviceChecks').updateOne(
-    {_id:'checkout-mobile-20261229-v1'},{$setOnInsert:{checkedAt:new Date()}},{upsert:true});
+    {_id:'mail-domain-20261229-v1'},{$setOnInsert:{checkedAt:new Date()}},{upsert:true});
   if(!marker.upsertedCount)return;
-  const conversationId='kh_check_'+crypto.randomUUID();
-  iyzipay.installmentInfo.retrieve({locale:'tr',conversationId,price:'1500.00'},(err,result)=>{
-    const valid=!err&&result?.status==='success'&&result.conversationId===conversationId;
-    const count=valid&&Array.isArray(result.installmentDetails)?result.installmentDetails.length:0;
-    console.log('KH_PAYMENT_CHECK',valid?'CONNECTED':'UNCONFIRMED',count);
-  });
+  const r=await fetch('https://api.resend.com/domains?limit=100',{headers:{Authorization:'Bearer '+RESEND_API_KEY},redirect:'error',signal:AbortSignal.timeout(7000)});
+  if(!r.ok){console.log('KH_MAIL_DOMAIN UNCONFIRMED',r.status);return}
+  const list=await r.json();
+  const sender=list.data?.find(d=>d.name==='komisyonhesap.com');
+  console.log('KH_MAIL_DOMAIN',sender?.status==='verified'?'VERIFIED':'UNCONFIRMED');
 }
 server.listen(PORT, () => {
-  checkCheckoutConnection().catch(()=>console.log('KH_PAYMENT_CHECK UNAVAILABLE'));
+  checkSenderDomain().catch(()=>console.log('KH_MAIL_DOMAIN UNAVAILABLE'));
   console.log('');
   console.log('✅ komisyonhesap Sunucusu Başladı!');
   console.log('🌐 http://localhost:' + PORT);
