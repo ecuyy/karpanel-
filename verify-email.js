@@ -4,12 +4,16 @@ const digest=s=>createHash('sha256').update(s).digest('hex');
 const ttl=10*60*1000;
 async function sendCode(email,code,key,request){
  if(!key){console.error('KH_OTP missing_key');throw Error('mail unavailable')}
+ // A public subject reference is independent of the secret PIN and challenge.
+ // It lets a customer find the right message after a resend.
+ const letters='ABCDEFGHJKLMNPQRSTUVWXYZ';
+ const reference='KH-'+Array.from({length:8},()=>letters[randomInt(letters.length)]).join('');
  const response=await request('https://api.resend.com/emails',{
   method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
   headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
   body:JSON.stringify({from:'KomisyonHesap <info@komisyonhesap.com>',to:[email],
-   subject:'KomisyonHesap e-posta doğrulaması',
-   text:'KomisyonHesap doğrulama kodun '+code+'. Kod 10 dakika geçerlidir. Kodu kimseyle paylaşma. İşlemi sen başlatmadıysan bu e-postayı yok say.'})
+   subject:'KomisyonHesap doğrulama kodu · '+reference,
+   text:'KomisyonHesap doğrulama kodun '+code+'.\n\nBu kod 10 dakika geçerli. Kodu kimseyle paylaşma.\nİşlemi sen başlatmadıysan bu e-postayı yok say.'})
  });
  let data;try{data=await response.json()}catch{data=null}
  if(!response.ok||!data?.id){
@@ -18,6 +22,8 @@ async function sendCode(email,code,key,request){
   console.error('KH_OTP provider',Number(response.status)||0,safe.includes(data?.name)?data.name:'unconfirmed');
   throw Error('mail unavailable');
  }
+ if(process.env.RENDER_GIT_COMMIT)console.log('KH_OTP accepted',reference);
+ return reference;
 }
 async function verify({db,limited,email,scope,body,deliver,finish}){
  const owner=digest(scope+'/'+email);
@@ -35,7 +41,8 @@ async function verify({db,limited,email,scope,body,deliver,finish}){
   // Keep the current challenge intact if a resend is refused or interrupted.
   const active=last && last.expiresAt>new Date() && last.tries<5;
   if(!active)await table.updateOne({_id:owner},{$set:pending},{upsert:true});
-  try{await deliver(email,code)}
+  let reference;
+  try{reference=await deliver(email,code)}
   catch(err){
    if(!active)await table.deleteOne({_id:owner,stamp});
    if(err?.message!=='mail unavailable')console.error('KH_OTP',err?.name==='TimeoutError'?'timeout':'send_failed');
@@ -46,7 +53,9 @@ async function verify({db,limited,email,scope,body,deliver,finish}){
    const saved=await table.updateOne({_id:owner,stamp:last.stamp},{$set:pending});
    if(saved.matchedCount===0)return {status:409,error:'Doğrulama isteği değişti. Son açık sekmeyi kontrol et.'};
   }
-  return {status:202,verifyEmail:true,challenge};
+  const reply={status:202,verifyEmail:true,challenge};
+  if(typeof reference==='string'&&/^KH-[A-Z]{8}$/.test(reference))reply.reference=reference;
+  return reply;
  }
  const {challenge,code}=body;
  if(typeof challenge!=='string'||!/^[a-f0-9]{48}$/.test(challenge)||typeof code!=='string'||!/^\d{6}$/.test(code))return invalid;

@@ -30,6 +30,13 @@ function createPublicAssets(root) {
   }
   let html = fs.readFileSync(path.join(root, 'karpanel.html'), 'utf8');
   assets.set('/assets/panel-icon-v1.svg', resource(fs.readFileSync(path.join(root, 'panel-icon.svg')), 'image/svg+xml', 'public, max-age=86400'));
+  // Local, silent clips. Videos support single byte ranges for seeking and iOS.
+  for (const layout of ['wide','tall']) {
+    for (const [ext, mime, file] of [['mp4','video/mp4',layout+'.mp4'],['webp','image/webp',layout+'-poster.webp']]) {
+      const bytes = fs.readFileSync(path.join(root,'tour',file));
+      assets.set('/assets/kh-tour-v1-'+layout+'.'+ext, resource(bytes,mime,'public, max-age=604800'));
+    }
+  }
   const preloadHeaders = [];
   // The member dashboard has its own assets and never runs inside this document.
   html = html.replace(/<style>([\s\S]*?)<\/style>/g, (tag,css) => {
@@ -105,6 +112,22 @@ function createPublicAssets(root) {
     const matches = (req.headers['if-none-match'] || '').split(',').map(tag => tag.trim().replace(/^W\//, ''));
     if (matches.includes('*') || matches.includes(item.etag.replace(/^W\//, ''))) {
       res.writeHead(304, headers); res.end(); return true;
+    }
+    if (item.type==='video/mp4') {
+      headers['Accept-Ranges']='bytes';
+      const range=req.headers.range;
+      // Revalidation above uses a weak ETag, which cannot be used as a strong If-Range validator.
+      const part=req.method==='GET' && !req.headers['if-range'] && /^bytes=(\d*)-(\d*)$/i.exec(range||'');
+      if (part && (part[1] || part[2])) {
+        const start=part[1]?Number(part[1]):Math.max(0,data.length-Number(part[2]));
+        const end=part[1] && part[2]?Math.min(Number(part[2]),data.length-1):data.length-1;
+        if (!Number.isSafeInteger(start) || start>end) {
+          res.writeHead(416,{...headers,'Content-Range':'bytes */'+data.length,'Content-Length':0});
+          res.end();return true;
+        }
+        res.writeHead(206,{...headers,'Content-Range':'bytes '+start+'-'+end+'/'+data.length,'Content-Length':end-start+1});
+        res.end(data.subarray(start,end+1));return true;
+      }
     }
     headers['Content-Length'] = data.length;
     res.writeHead(200, headers);

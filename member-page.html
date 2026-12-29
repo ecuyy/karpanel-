@@ -263,6 +263,9 @@ function form(id,action){
  });
 }
 let proof='';
+function mailHint(response){
+ return 'E-posta servisi gönderimi kabul etti. Kod 10 dakika geçerli. Tüm postalarda '+(response.reference||'info@komisyonhesap.com')+' ifadesini ara. Spam veya Gereksiz E-posta klasörüne de bak.';
+}
 $('resend-confirm').onclick=async()=>{
  const send=$('send-confirm'),again=$('resend-confirm'),out=$('mail-confirm').querySelector('output');
  if(send.disabled||again.disabled||cleared)return;
@@ -274,7 +277,7 @@ $('resend-confirm').onclick=async()=>{
   if(response.verified){location.reload();return}
   if(!response.challenge)throw Error('Kod gönderilemedi.');
   proof=response.challenge;$('buyer-code').value='';$('buyer-code').focus();
-  out.setAttribute('data-ok','');out.textContent='Yeni kod gönderildi. Son gelen kodu gir.';
+  out.setAttribute('data-ok','');out.textContent=mailHint(response);
  }catch(e){if(!cleared)out.textContent=e.message||'Lütfen tekrar dene.'}
  finally{send.disabled=again.disabled=false}
 };
@@ -288,7 +291,7 @@ form('mail-confirm',async data=>{
  proof=response.challenge;
  $('confirm-label').hidden=$('resend-confirm').hidden=false;
  $('send-confirm').textContent='Kodu doğrula';$('buyer-code').required=true;$('buyer-code').focus();
- return 'Kod gönderildi. Gmail’de Güncellemeler ve Spam klasörlerine de bak. Gönderen info@komisyonhesap.com.';
+ return mailHint(response);
 });
 function trackCheckout(){
  try{

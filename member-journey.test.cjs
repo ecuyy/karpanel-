@@ -107,6 +107,9 @@ test('registration form opens code step, completes once, then redirects an unpai
   }};
  vm.createContext(ctx);vm.runInContext(code,ctx);
  await ctx.kayitOl();assert.equal(id('signup-check').hidden,false);
+ const ref=a.mailbox[0].subject.match(/KH-[A-Z]{8}$/)?.[0];
+ assert(ref&&id('mail-search').textContent===ref);
+ assert(!id('mail-prompt').textContent.includes('kod gönderdik'));
  assert.equal(signed,0);assert(!headers);
  await ctx.kayitOl(true);assert.match(error,/dakika/);
  id('signup-pin').value=a.mailbox[0].code;await ctx.kayitOl();
@@ -130,8 +133,8 @@ test('payment confirmation screen keeps a valid code usable after premature rese
 test('verification mail is scoped to the recipient and requires provider acknowledgement',async()=>{
  const {sendCode}=require('./verify-email');
  const address='buyer@example.invalid',code='092165';
- let calls=0;
- await sendCode(address,code,'fixture',async (url,init)=>{
+ let calls=0,subject;
+ const ref=await sendCode(address,code,'fixture',async (url,init)=>{
   calls++;
   assert.equal(url,'https://api.resend.com/emails');
   assert.equal(init.method,'POST');
@@ -141,8 +144,11 @@ test('verification mail is scoped to the recipient and requires provider acknowl
   assert.deepEqual(payload.to,[address]);
   assert.equal(payload.from,'KomisyonHesap <info@komisyonhesap.com>');
   assert(payload.text.includes(code));assert(!payload.subject.includes(code));
+  subject=payload.subject;
   return {ok:true,json:async()=>({id:'simulated'})};
  });
+ assert.match(ref,/^KH-[A-Z]{8}$/);
+ assert(subject.endsWith(ref));assert(!subject.includes(address));
  assert.equal(calls,1);
  for(const reply of [{ok:false},{ok:true,json:async()=>({})}]){
    await assert.rejects(sendCode(address,code,'fixture',async()=>reply),/mail unavailable/);

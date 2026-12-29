@@ -17,7 +17,12 @@ function res(){return {headers:{},setHeader(k,v){this.headers[k]=v;},writeHead(s
 async function app(sharedDb,fetchImpl){
  const db=sharedDb||memory(),notices=[],mailbox=[];let mailDown=false;let handler;let payment={status:'success',paymentStatus:'SUCCESS',paymentId:'p-1',price:'1500.00',paidPrice:'1500.00',currency:'TRY',basketId:'test-basket'};let initialization,initializationReply;
  const context={__dirname,console:{log(){},error(){}},Buffer,URL,URLSearchParams,fetch:fetchImpl||(()=>{throw Error('No external mail in tests');}),process:{env:{MONGO_URI:'test',KH_MEMBER_MFA_KEY:'37'.repeat(32),ADMIN_SIFRE:'test-admin',IYZICO_API_KEY:'test',IYZICO_SECRET:'test'}},setTimeout,clearTimeout,setInterval:()=>({unref(){}}),require(name){
-  if(name==='./verify-email')return {...require('./verify-email'),sendCode:async(email,code)=>{if(mailDown)throw Error('mail offline');mailbox.push({email,code})}};
+  if(name==='./verify-email')return {...require('./verify-email'),sendCode:(email,code)=>require('./verify-email').sendCode(email,code,'fixture',async(_url,init)=>{
+   if(mailDown)throw Error('mail offline');
+   const message=JSON.parse(init.body);
+   mailbox.push({email:message.to[0],code:message.text.match(/\b\d{6}\b/)?.[0],subject:message.subject});
+   return {ok:true,json:async()=>({id:'simulated'})};
+  })};
   if(name==='http')return {createServer(h){handler=h;return {listen(){}};}};
   if(name==='mongodb')return {ObjectId:class {constructor(v){this.v=v;}toString(){return this.v;}static isValid(v){return /^[a-f0-9]{24}$/.test(v);}},MongoClient:{connect:async()=>({db:()=>db})}};
   if(name==='iyzipay')return function(){this.checkoutForm={retrieve(_p,cb){cb(null,payment);}};this.checkoutFormInitialize={create(p,cb){initialization=p;payment.basketId=p.basketId;cb(null,initializationReply||{status:'success',token:'test-checkout-token',checkoutFormContent:'<div>Test payment form</div>'});}};};
