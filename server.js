@@ -218,7 +218,7 @@ async function verifyInbox(email,scope,body,finish,res){
   if(result.verified)return true;
   const {status,...reply}=result;
   jsonResponse(res,status,reply);
- }catch{jsonResponse(res,503,{error:'Doğrulama hizmetine ulaşılamadı. Lütfen tekrar dene.'})}
+ }catch{console.error('KH_OTP service_unavailable');jsonResponse(res,503,{error:'Doğrulama hizmetine ulaşılamadı. Lütfen tekrar dene.'})}
  return false;
 }
 const checkoutPage = fs.readFileSync(path.join(__dirname, 'checkout-page.html'), 'utf8');
@@ -468,6 +468,11 @@ const server = http.createServer(async (req, res) => {
     if (!db && !await waitForDb()) { jsonResponse(res, 503, {error: 'Üyelik hizmeti hazırlanıyor. Lütfen tekrar deneyin.'}); return; }
   }
   try{
+    // Only the operation and HTTP status. No address, credentials, token or user identifier.
+    if(process.env.RENDER_GIT_COMMIT && req.method==='POST' && ['/api/kayit','/api/kayit/dogrula','/api/member/eposta'].includes(parsed.pathname)){
+      const event=parsed.pathname==='/api/kayit'?'signup':parsed.pathname==='/api/kayit/dogrula'?'confirm':'billing';
+      res.once('finish',()=>console.log('KH_OTP',event,res.statusCode));
+    }
     if(await accessGuard.check(req,res,parsed))return;
     if(accessGuard.enabled&&['/admin','/admin/login','/panel-giris'].includes(parsed.pathname)&&!await adminOturumGecerli(req)&&!await accessGuard.valid(req,'admin')){
       res.writeHead(303,{Location:'/bot-kontrol?next=admin','Cache-Control':'no-store'});res.end();return;
@@ -759,7 +764,7 @@ const server = http.createServer(async (req, res) => {
     const body = await getBody(req);
     if (typeof body.ad !== 'string' || !body.ad.trim() || body.ad.length > 200 || !validEmail(body.email) || !validPassword(body.sifre)) { jsonResponse(res, 400, { error: 'Ad, geçerli e-posta ve en az 8 karakterli şifre gerekli' }); return; }
     if (!db) { jsonResponse(res, 503, { error: 'Hizmet hazırlanıyor. Lütfen tekrar deneyin' }); return; }
-    if (await findMember(body.email)) { jsonResponse(res, 400, { error: 'Bu e-posta zaten kayıtlı' }); return; }
+    if (await findMember(body.email)) { jsonResponse(res, 400, { error: 'Bu e-posta zaten kayıtlı. Giriş Yap sekmesini kullan veya şifreni sıfırla.' }); return; }
     if (body.termsVersion !== legal.VERSION) { jsonResponse(res, 400, { error: 'Kullanım koşullarını okuyup kabul edin' }); return; }
     const email=body.email.trim().toLowerCase();
     if(!await verifyInbox(email,'signup',body,parsed.pathname==='/api/kayit/dogrula',res))return;
@@ -2551,31 +2556,7 @@ adminOturumunuYukle();
   res.end(JSON.stringify({ error: 'Endpoint bulunamadi' }));
 });
 
-// Temporary, single-use transport check for the operator's test mailbox. No account or usable login is created.
-async function confirmMailTransport(){
-  if (!process.env.RENDER_GIT_COMMIT || Date.now()>Date.parse('2026-12-29T06:20:00Z')) return;
-  const conn=await dbReady;
-  if(!conn)return;
-  const mark=await conn.collection('serviceChecks').updateOne(
-    {_id:'mail-transport-291226-a'},{$setOnInsert:{checkedAt:new Date()}},{upsert:true});
-  if(!mark.upsertedCount)return;
-  const probe=async (url,init)=>{
-    init.headers['Idempotency-Key']='mail-transport-291226-a';
-    const r=await fetch(url,init);
-    const data=await r.clone().json().catch(()=>({}));
-    const msg=String(data.message||'');
-    const kind=/domain.*(verifi|valid)|verified domain/i.test(msg)?'DOMAIN':
-      /testing emails/i.test(msg)?'TESTING':/api key/i.test(msg)?'KEY':/quota|daily|monthly/i.test(msg)?'QUOTA':
-      /suspend|restricted|block/i.test(msg)?'RESTRICTED':/limit/i.test(msg)?'LIMIT':r.ok?'ACCEPTED':'UNKNOWN';
-    console.log('KH_TRANSPORT',r.status,kind,/^[a-z_]{3,42}$/.test(data.name)?data.name:'-');
-    return r;
-  };
-  const outcome=await mailbox.verify({db:conn,limited:protection.limited,email:'info+khdeneme291226m7310@ecuyy.com',scope:'owner-mail-check',
-    body:{},finish:false,deliver:(address,code)=>mailbox.sendCode(address,code,RESEND_API_KEY,probe)});
-  console.log('KH_MAIL_PATH',outcome.status||0);
-}
-server.listen(PORT, () => { 
-  confirmMailTransport().catch(()=>console.log('KH_MAIL_PATH NOT_COMPLETED'));
+server.listen(PORT, () => {
   console.log('');
   console.log('✅ komisyonhesap Sunucusu Başladı!');
   console.log('🌐 http://localhost:' + PORT);

@@ -288,7 +288,7 @@ form('mail-confirm',async data=>{
  proof=response.challenge;
  $('confirm-label').hidden=$('resend-confirm').hidden=false;
  $('send-confirm').textContent='Kodu doğrula';$('buyer-code').required=true;$('buyer-code').focus();
- return 'Kod gönderildi. Gelen kutunu ve spam klasörünü kontrol et.';
+ return 'Kod gönderildi. Gmail’de Güncellemeler ve Spam klasörlerine de bak. Gönderen info@komisyonhesap.com.';
 });
 function trackCheckout(){
  try{

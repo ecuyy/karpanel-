@@ -149,3 +149,27 @@ test('verification mail is scoped to the recipient and requires provider acknowl
  }
  await assert.rejects(sendCode(address,code,'',async()=>{throw Error('should not request')}),/mail unavailable/);
 });
+
+test('a refused resend leaves the same verification available without resetting its attempt count',async()=>{
+ const {verify}=require('./verify-email');
+ const {memory}=require('./test-server.cjs');
+ const db=memory();let code;
+ const opts={db,email:customer.email,scope:'signup',limited:async()=>false,deliver:async(_,pin)=>{code=pin}};
+ const start=await verify(opts);
+ const old=db.stores.emailChallenges[0];
+ old.sentAt=new Date(Date.now()-61000);old.tries=2;
+ const failed=await verify({...opts,deliver:async()=>{throw Error('mail unavailable')}});
+ assert.equal(failed.status,503);assert.equal(db.stores.emailChallenges[0].tries,2);
+ assert.equal((await verify({...opts,finish:true,body:{challenge:start.challenge,code}})).verified,true);
+});
+test('a confirmed resend replaces the old challenge and only the new one completes',async()=>{
+ const {verify}=require('./verify-email');
+ const db=require('./test-server.cjs').memory();let code;
+ const opts={db,email:customer.email,scope:'signup',limited:async()=>false,deliver:async(_,pin)=>{code=pin}};
+ const old=await verify(opts),previous=code;
+ db.stores.emailChallenges[0].sentAt=new Date(Date.now()-61000);
+ const updated=await verify(opts);
+ assert.equal(updated.status,202);assert.notEqual(updated.challenge,old.challenge);
+ assert.equal((await verify({...opts,finish:true,body:{challenge:old.challenge,code:previous}})).status,422);
+ assert.equal((await verify({...opts,finish:true,body:{challenge:updated.challenge,code}})).verified,true);
+});

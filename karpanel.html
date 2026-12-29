@@ -919,6 +919,41 @@ footer.kh-footer::before{display:none}
 
 </style>
 <style>
+/* Keep the first-visit banner available after the modal. Leave all consent flags unchanged. */
+#auth-overlay{z-index:100010}
+#auth-overlay.open ~ #kh-cookie-panel,#auth-overlay.open ~ #kh-cookie-reopen,body:has(#auth-overlay.open) #kh-cookie-panel,body:has(#auth-overlay.open) #kh-cookie-reopen{display:none!important}
+#auth-overlay .kauth{overscroll-behavior:contain;max-height:calc(100dvh - 40px)}
+#auth-overlay .auth-error{scroll-margin:15px}
+#auth-overlay input.auth-input{font-size:16px}
+#auth-form-kayit .auth-field{gap:4px}
+#auth-form-kayit .btn-auth{min-height:48px}
+#signup-check #mail-prompt{padding:12px 14px;border-radius:12px;color:#105847;background:#eefaf6;border:1px solid #cce9de;line-height:1.5}
+#signup-check .delivery-help{font-size:13px;color:#4c5664;line-height:1.55}
+#signup-check #send-again:disabled{color:#5c6777;text-decoration:none;cursor:default}
+#signup-check div{align-items:center}
+@media(max-width:560px),(max-height:790px){
+ #auth-overlay{padding:10px}
+ #auth-overlay .kauth{padding:20px 19px;max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px)}
+ #auth-overlay .kauth-head{margin-bottom:12px}
+ #auth-overlay .kauth-brand,#auth-overlay .kauth-foot{display:none}
+ #auth-overlay .kauth .auth-tabs{margin-bottom:12px}
+ #auth-overlay .kauth-title{font-size:20px}
+ #auth-overlay .kauth-sub{font-size:13px;line-height:1.4}
+ #auth-overlay .kauth .auth-form{gap:10px}
+ #auth-overlay .auth-switch{margin-top:6px}
+ #auth-overlay .auth-close{top:11px;right:12px}
+}
+@media(max-height:635px){
+ #auth-overlay .kauth{padding:15px}
+ #auth-overlay .kauth .auth-form{gap:7px}
+ #auth-overlay .kauth-sub{font-size:12px;margin:5px 20px 0}
+ #auth-overlay .kauth .auth-tabs{margin-bottom:8px}
+ #auth-overlay .kauth .auth-tab{padding:5px}
+ #auth-overlay .kauth-head{margin-bottom:8px}
+ #auth-overlay .kauth .auth-input{padding-block:10px}
+ #auth-overlay .kauth .auth-switch{margin-top:0}
+ #auth-overlay .kauth .auth-field{gap:2px}
+}
 #auth-form-kayit.checking>:not(#signup-check):not(.btn-auth),#signup-check[hidden]{display:none!important}
 #signup-check{display:grid;gap:10px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 #signup-check p{margin:0 0 6px}
@@ -1424,7 +1459,7 @@ footer.kh-footer::before{display:none}
       <button class="auth-tab" id="tab-kayit" onclick="switchAuth('kayit')">Üye Ol</button>
     </div>
 
-    <div class="auth-error" id="auth-error"></div>
+    <div class="auth-error" id="auth-error" role="alert" aria-atomic="true"></div>
 
     <!-- GİRİŞ -->
     <div class="auth-form" id="auth-form-giris">
@@ -1469,7 +1504,7 @@ footer.kh-footer::before{display:none}
       <div class="auth-field">
         <label class="auth-label" for="kayit-email">E-posta</label>
         <div class="kauth-inp"><span class="kauth-ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2.4"/><path d="M3.6 7 12 13l8.4-6"/></svg></span>
-          <input class="auth-input" type="email" id="kayit-email" placeholder="ornek@email.com" autocomplete="email" onkeydown="if(event.key==='Enter')kayitOl()">
+          <input class="auth-input" type="email" id="kayit-email" autocapitalize="none" spellcheck="false" inputmode="email" placeholder="ornek@email.com" autocomplete="email" onkeydown="if(event.key==='Enter')kayitOl()">
         </div>
       </div>
       <div class="auth-field">
@@ -1485,9 +1520,10 @@ footer.kh-footer::before{display:none}
         <p id="mail-prompt" aria-live="polite"></p>
         <label for="signup-pin" class="auth-label">6 haneli doğrulama kodu</label>
         <input class="auth-input" id="signup-pin" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" onkeydown="if(event.key==='Enter')kayitOl()">
-        <div><button type="button" onclick="kayitOl(true)">Yeni kod gönder</button><button type="button" onclick="resetSignup()">Bilgileri düzenle</button></div>
+        <p class="delivery-help">E-posta gelmedi mi? <strong>info@komisyonhesap.com</strong> adresini ara. Gmail’de Güncellemeler ve Spam klasörlerine de bak.</p>
+        <div><button type="button" id="send-again" onclick="kayitOl(true)">Yeni kod gönder</button><button type="button" onclick="resetSignup()">Bilgileri düzenle</button></div>
       </div>
-      <button class="btn-auth" onclick="kayitOl()">Doğrulama kodu al <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6.5l5.5 5.5L13 17.5"/></svg></button>
+      <button class="btn-auth" onclick="kayitOl()">E-postama kod gönder <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6.5l5.5 5.5L13 17.5"/></svg></button>
       <div class="auth-switch">Hesabın var mı? <button type="button" onclick="switchAuth('giris')">Giriş yap</button></div>
     </div>
 
@@ -1578,7 +1614,7 @@ function closeAuth(){
 function closeAuthOutside(e){if(e.target===document.getElementById('auth-overlay'))closeAuth();}
 function switchAuth(tab){
   document.querySelector('.kauth-title').textContent=tab==='kayit'?'Hesap oluştur':'Panel girişi';
-  document.querySelector('.kauth-sub').textContent=tab==='kayit'?'Mağazanızı bağlamak için kayıt sonrası Premium üyeliğinizi etkinleştirin.':'E-posta adresiniz ve şifrenizle giriş yapın.';
+  document.querySelector('.kauth-sub').textContent=tab==='kayit'?'Formu doldurup “E-postama kod gönder” düğmesine bas.':'E-posta adresiniz ve şifrenizle giriş yapın.';
   if(tab==='kayit')trackTrialStep('open');
   if(tab==='giris'&&signupStage){resetSignup();document.getElementById('kayit-sifre').value='';}
   document.getElementById('auth-form-giris').style.display=tab==='giris'?'flex':'none';
@@ -1591,7 +1627,7 @@ function showAuthError(msg){
   const el=document.getElementById('auth-error');
   if(!el)return;
   if(!msg){el.textContent='';el.style.display='none';return;}
-  el.textContent=msg;el.style.display='flex';
+  el.textContent=msg;el.style.display='flex';el.scrollIntoView?.({block:'nearest'});
 }
 
 async function sifremiUnuttum(){
@@ -1627,9 +1663,23 @@ async function girisYap(){
 }
 
 let kayitIslemSuruyor=false;
-let signupStage=null;
+let signupStage=null,signupTimer;
+function showResendDelay(){
+ const button=document.getElementById('send-again');
+ if(!button||typeof setInterval!=='function')return;
+ clearInterval(signupTimer);
+ const until=Date.now()+60000;
+ function tick(){
+   const seconds=Math.max(0,Math.ceil((until-Date.now())/1000));
+   button.disabled=seconds>0;
+   button.textContent=seconds?'Yeni kod gönder ('+seconds+' sn)':'Yeni kod gönder';
+   if(!seconds)clearInterval(signupTimer);
+ }
+ tick();signupTimer=setInterval(tick,1000);
+}
 function resetSignup(){
  if(!signupStage)return;
+ if(signupTimer)clearInterval(signupTimer);
  const form=document.getElementById('auth-form-kayit');
  form.classList.remove('checking');
  form.querySelector('.btn-auth').innerHTML=signupStage.button;
@@ -1637,6 +1687,8 @@ function resetSignup(){
  document.getElementById('signup-pin').value='';
  document.getElementById('mail-prompt').textContent='';
  signupStage=null;showAuthError('');
+ const hint=document.querySelector?.('.kauth-sub');
+ if(hint)hint.textContent='Formu doldurup “E-postama kod gönder” düğmesine bas.';
 }
 async function kayitOl(resend=false){
   if(kayitIslemSuruyor)return;
@@ -1644,6 +1696,7 @@ async function kayitOl(resend=false){
   const email=document.getElementById('kayit-email').value.trim();
   const sifre=document.getElementById('kayit-sifre').value;
   if(!ad||!email||!sifre){trackTrialStep('error','missing_fields');showAuthError('Tüm alanları doldurun');return;}
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){showAuthError('E-posta adresini kontrol et. Örneğin ad@ornek.com');return;}
   if(sifre.length<8){trackTrialStep('error','short_password');showAuthError('Şifre en az 8 karakter olmalı');return;}
   if(!document.getElementById('kayit-kosul').checked){showAuthError('Kullanım koşullarını okuyup kabul edin.');return;}
   showAuthError('');
@@ -1670,7 +1723,10 @@ async function kayitOl(resend=false){
     if(d.verifyEmail&&d.challenge){
       signupStage={challenge:d.challenge,button:signupStage?.button||kayitButonIcerik};
       kayitForm.classList.add('checking');
-      document.getElementById('mail-prompt').textContent=email+' adresine kod gönderdik. Kod 10 dakika geçerli. Gelen kutunu ve spam klasörünü kontrol et.';
+      document.getElementById('mail-prompt').textContent=email+' adresine kod gönderdik. Son gönderilen kod 10 dakika geçerli.';
+      const hint=document.querySelector?.('.kauth-sub');
+      if(hint)hint.textContent='E-postana gelen kodla üyeliğini tamamla.';
+      showResendDelay();
       document.getElementById('signup-check').hidden=false;
       const pin=document.getElementById('signup-pin');pin.value='';pin.focus();
       return;

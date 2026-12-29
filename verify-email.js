@@ -3,7 +3,7 @@ const {createHash,randomBytes,randomInt}=require('node:crypto');
 const digest=s=>createHash('sha256').update(s).digest('hex');
 const ttl=10*60*1000;
 async function sendCode(email,code,key,request){
- if(!key)throw Error('mail unavailable');
+ if(!key){console.error('KH_OTP missing_key');throw Error('mail unavailable')}
  const response=await request('https://api.resend.com/emails',{
   method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
   headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
@@ -11,7 +11,13 @@ async function sendCode(email,code,key,request){
    subject:'KomisyonHesap e-posta doğrulaması',
    text:'KomisyonHesap doğrulama kodun '+code+'. Kod 10 dakika geçerlidir. Kodu kimseyle paylaşma. İşlemi sen başlatmadıysan bu e-postayı yok say.'})
  });
- if(!response.ok||!(await response.json()).id)throw Error('mail unavailable');
+ let data;try{data=await response.json()}catch{data=null}
+ if(!response.ok||!data?.id){
+  // Do not forward or log provider messages, which may include a recipient address.
+  const safe=['validation_error','restricted_api_key','invalid_api_key','missing_api_key','rate_limit_exceeded','daily_quota_exceeded','monthly_quota_exceeded','email_above_quota','invalid_from_address','invalid_to_address','application_error','internal_server_error'];
+  console.error('KH_OTP provider',Number(response.status)||0,safe.includes(data?.name)?data.name:'unconfirmed');
+  throw Error('mail unavailable');
+ }
 }
 async function verify({db,limited,email,scope,body,deliver,finish}){
  const owner=digest(scope+'/'+email);
@@ -25,11 +31,20 @@ async function verify({db,limited,email,scope,body,deliver,finish}){
   const challenge=randomBytes(24).toString('hex'),code=String(randomInt(100000,1000000));
   // The high-entropy part remains only with the submitting form. No password or plaintext code in the challenge.
   const stamp=digest(challenge),proof=digest(owner+'/'+challenge+'/'+code);
-  await table.updateOne({_id:owner},{$set:{stamp,proof,tries:0,sentAt:new Date(),expiresAt:new Date(Date.now()+ttl)}},{upsert:true});
+  const pending={stamp,proof,tries:0,sentAt:new Date(),expiresAt:new Date(Date.now()+ttl)};
+  // Keep the current challenge intact if a resend is refused or interrupted.
+  const active=last && last.expiresAt>new Date() && last.tries<5;
+  if(!active)await table.updateOne({_id:owner},{$set:pending},{upsert:true});
   try{await deliver(email,code)}
-  catch{
-   await table.deleteOne({_id:owner,stamp});
-   return {status:503,error:'Kod gönderilemedi. Adresini kontrol edip bir dakika sonra tekrar dene.'};
+  catch(err){
+   if(!active)await table.deleteOne({_id:owner,stamp});
+   if(err?.message!=='mail unavailable')console.error('KH_OTP',err?.name==='TimeoutError'?'timeout':'send_failed');
+   const error=active?'Yeni kod gönderilemedi. Süresi dolmadıysa önceki kodunu kullanabilirsin.':'Kod gönderilemedi. Adresini kontrol edip bir dakika sonra tekrar dene.';
+   return {status:503,error};
+  }
+  if(active){
+   const saved=await table.updateOne({_id:owner,stamp:last.stamp},{$set:pending});
+   if(saved.matchedCount===0)return {status:409,error:'Doğrulama isteği değişti. Son açık sekmeyi kontrol et.'};
   }
   return {status:202,verifyEmail:true,challenge};
  }
