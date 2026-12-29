@@ -704,23 +704,27 @@ footer.kh-footer::before{display:none}
 #signup-check button{font:inherit;font-size:13px;min-height:40px;padding:4px;background:none;border:0;color:#087365;text-decoration:underline;cursor:pointer}
 </style>
 <style>
-.tour{color:#12243c;background:#fff;position:relative;padding:clamp(24px,4.3vh,54px) 0 34px;font:600 15px/1.5 'Manrope',system-ui,sans-serif;text-align:center}
+.tour{color:#12243c;background:#fff;position:relative;padding:clamp(8px,1.2vh,16px) 0 24px;font:600 15px/1.5 'Manrope',system-ui,sans-serif;text-align:center}
 .tour-reader{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
-.tour-screen{width:min(100%,1512px);max-width:max(980px,calc((100svh - 226px)*2.037));margin-inline:auto;position:relative;aspect-ratio:1760/864;container-type:inline-size}
-.tour-art,.tour-art img,#tour-clip{position:absolute;display:block;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+/* Keep the controls in place while the wider summary fills the same stage. */
+.tour-screen{width:min(100%,2304px);max-width:max(1050px,calc((100svh - 132px)*2.286));max-height:max(460px,100svh - 132px);margin-inline:auto;position:relative;aspect-ratio:1760/826;container-type:inline-size}
+.tour-art,.tour-art img,#tour-clip{position:absolute;display:block;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.tour-art,#tour-clip{margin-inline:auto;max-width:max(980px,calc((100svh - 132px)*2.13))}
 #tour-clip{opacity:0}
+.tour[data-chapter="3"] #tour-clip{max-width:100%;transition:max-width .42s ease}
+.tour[data-chapter="3"] .tour-join{top:calc(50% + 16.85cqw);min-height:max(48px,5.23cqw)}
 .tour[data-mode="playing"] #tour-clip,.tour[data-mode="final"] #tour-clip{opacity:1}
 .tour[data-mode="playing"] .tour-art,.tour[data-mode="final"] .tour-art{visibility:hidden}
 .tour button,.tour a{font-family:inherit;cursor:pointer;touch-action:manipulation}
 .tour :is(button,a):focus-visible{outline:3px solid #f1781a;outline-offset:4px}
-.tour-join{position:absolute;left:50%;top:66.63%;transform:translate(-50%,-50%);display:flex;justify-content:center;align-items:center;gap:1em;background:#112641;color:#fff;border:0;border-radius:999px;padding:0 1.25em;min-width:max(143px,15.6%);min-height:max(48px,10.6%);font-size:clamp(17px,1.88cqw,29px);font-weight:800;box-shadow:0 10px 25px #0d29341f;white-space:nowrap}
+.tour-join{position:absolute;left:50%;top:66.63%;transform:translate(-50%,-50%);display:flex;justify-content:center;align-items:center;gap:1em;background:#112641;color:#fff;border:0;border-radius:999px;padding:0 1.25em;min-width:max(143px,15.6%);min-height:max(48px,10.6%);font-size:clamp(17px,1.88cqw,36px);font-weight:800;box-shadow:0 10px 25px #0d29341f;white-space:nowrap}
 .tour-join svg{height:1.08em;width:1.08em;color:#ff9b47;transition:transform .2s ease}
 .tour-join:hover{background:#183c58}
 .tour-join:hover svg{transform:translateX(4px)}
 .tour[data-mode="playing"] .tour-join,.tour[data-mode="ready"] .tour-join{display:none}
 .tour[data-mode="final"] .tour-join{animation:khJoin .46s cubic-bezier(.16,.85,.29,1) both}
 @keyframes khJoin{from{opacity:0;transform:translate(-50%,calc(-50% + 12px)) scale(.95)}to{opacity:1;transform:translate(-50%,-50%)}}
-.tour[data-mode="static"] .tour-screen,.tour[data-mode="blocked"] .tour-screen{height:auto;aspect-ratio:auto}
+.tour[data-mode="static"] .tour-screen,.tour[data-mode="blocked"] .tour-screen{max-height:none;height:auto;aspect-ratio:auto}
 .tour:is([data-mode="static"],[data-mode="blocked"]) .tour-art{position:relative;aspect-ratio:1760/864}
 .tour:is([data-mode="static"],[data-mode="blocked"]) .tour-join{position:static;transform:none;min-height:51px;font-size:18px;margin:8px auto 18px}
 .tour-controls{display:inline-flex;justify-content:center;align-items:center;gap:7px;max-width:100%;margin:0 auto;padding:0 8px}
@@ -730,10 +734,7 @@ footer.kh-footer::before{display:none}
 .tour-controls [aria-current="true"]{background:#fff2e7;color:#aa4604}
 .tour-controls [data-part]::after{content:"";position:absolute;bottom:0;left:12%;width:76%;height:3px;border-radius:2px;transform-origin:left;background:#ed771b;transform:scaleX(var(--watched,0))}
 .tour-controls [data-part]:not([aria-current])::after{display:none}
-#tour-switch{display:grid;place-items:center;color:#14283e;width:44px;min-width:44px;padding:0;border:1px solid #dce4ec;border-radius:50%;margin-right:8px}
-#tour-switch path{display:none}
-#tour-switch[data-action=play] [data-play],#tour-switch[data-action=pause] [data-pause],#tour-switch[data-action=repeat] [data-repeat]{display:block}
-.tour-links{display:flex;justify-content:center;align-items:center;gap:28px;margin:16px auto 1px}
+.tour-links{display:flex;justify-content:center;align-items:center;gap:28px;margin:10px auto 1px}
 .tour-links a{display:inline-flex;align-items:center;gap:7px;font-weight:670;color:#3b5266;text-decoration:none;padding:8px 0;font-size:14px}
 .tour-links a:hover{text-decoration:underline;text-underline-offset:4px}
 .tour-links a svg{color:#087964}
@@ -741,7 +742,7 @@ footer.kh-footer::before{display:none}
 .tour-links .tour-demo span{color:#c05000}
 .tour-terms{font:500 13px/1.5 'Manrope',system-ui,sans-serif;color:#5b6e81;margin:0 auto}
 .tour-terms span{margin-inline:3px}
-.nav-inner{background:#fffffff2;border:1px solid #e5e9ee;box-shadow:0 6px 26px #1732490c,0 1px 3px #17324908}
+.nav-inner{max-width:clamp(1200px,84vw,1680px);background:#fffffff2;border:1px solid #e5e9ee;box-shadow:0 6px 26px #1732490c,0 1px 3px #17324908}
 .nav-center .nav-link{color:#314258}
 body>nav{padding-inline:clamp(10px,3vw,45px)}
 .nav-inner .logo img{height:126px!important;max-width:167px;object-fit:contain}
@@ -751,14 +752,16 @@ body>nav{padding-inline:clamp(10px,3vw,45px)}
  body>nav{top:7px}
  .nav-inner{height:57px}
  .nav-inner .logo img{height:93px!important;max-width:129px}
- .tour{padding:20px 0 25px}
- .tour-screen{max-width:min(100%,520px);aspect-ratio:900/1248}
+}
+@media (max-width: 719px), (min-height: 900px) and (max-aspect-ratio: 4/5){
+ .tour{padding:14px 0 21px}
+ .tour-screen{max-height:none;max-width:clamp(500px,calc((100svh - 132px)*.721),920px);aspect-ratio:900/1248;transition:none}
+ .tour-art,.tour-art img,#tour-clip,.tour[data-chapter="3"] #tour-clip{max-width:100%;object-fit:contain;transition:none}
  .tour:is([data-mode="static"],[data-mode="blocked"]) .tour-art{aspect-ratio:900/1248}
- .tour-join{top:81.98%;font-size:clamp(18px,5cqw,25px);min-width:40.5%;min-height:max(46px,9.55%)}
- .tour-controls{gap:3px;margin-top:6px}
- .tour-controls button{padding:0 clamp(8px,2.6vw,15px);font-size:clamp(12.5px,3.6vw,15px)}
- #tour-switch{margin:0 3px 0 0}
- .tour-links{margin:13px auto 4px;gap:4.2vw;flex-wrap:wrap;padding-inline:6px}
+ .tour-join,.tour[data-chapter="3"] .tour-join{top:80.32%;font-size:clamp(18px,5cqw,25px);min-width:40.5%;min-height:max(46px,9.55%)}
+ .tour-controls{gap:clamp(1px,1vw,6px);margin-top:6px;padding-inline:3px}
+ .tour-controls button{padding:0 clamp(4px,1.7vw,12px);font-size:clamp(12px,3.4vw,15px)}
+ .tour-links{margin:10px auto 4px;gap:min(4.2vw,28px);flex-wrap:wrap;padding-inline:6px}
  .tour-links a{font-size:clamp(12px,3.15vw,14px);gap:4px;min-height:44px}
  .tour-links a svg{width:16px}
  .tour-terms{padding:0 10px;font-size:clamp(11px,2.9vw,13px)}
@@ -771,7 +774,9 @@ body>nav{padding-inline:clamp(10px,3vw,45px)}
 }
 @media(max-width:350px){
  #auth-btns button{padding-inline:8px!important}
- .tour-controls button{padding:0 6px}
+ .tour-controls button{padding:0 4px}
+ .kh-footer-payment{max-width:100%}
+ .tour{padding-top:11px}
  .tour-links a{font-size:11.5px}
  .tour-terms{max-width:270px}
 }
@@ -818,30 +823,24 @@ body:has(#hero) :is(#kh-cookie-reopen){position:static;display:block;margin:14px
 
 <!-- HERO -->
 <section id="hero" class="tour" aria-labelledby="tour-heading" data-mode="static" data-chapter="0">
-  <h1 id="tour-heading" class="tour-reader">Trendyol net kâr analizi ve banka hesaplarında gelir gider takibi</h1>
-  <p id="tour-description" class="tour-reader">Örnek satışta 1.000 TL’den 500 TL alış maliyeti, 150 TL komisyon, 70 TL kargo ve hizmet bedeli ile 80 TL vergi ve diğer kesintiler düşünce 200 TL net kâr kalıyor. Kâr marjı yüzde 20. Banka hesabına kaydedilen 12.500 TL gelirden 4.500 TL gider düşünce fark 8.000 TL oluyor.</p>
+  <h1 id="tour-heading" class="tour-reader">Trendyol net kâr analizi, banka hesaplarında gelir gider takibi ve cari borç yönetimi</h1>
+  <p id="tour-description" class="tour-reader">Örnek satışta 1.000 TL’den 500 TL alış maliyeti, 150 TL komisyon, 70 TL kargo ve hizmet bedeli ile 80 TL vergi ve diğer kesintiler düşünce 200 TL net kâr kalıyor. Kâr marjı yüzde 20. Banka hesabına kaydedilen 12.500 TL gelirden 4.500 TL gider düşünce fark 8.000 TL oluyor. Tedarikçiye olan 20.000 TL cari borcun 5.000 TL ve 3.000 TL’lik iki ödemeyle yüzde 40’ı ödeniyor. 15 Ocak vadeli kalan borç 12.000 TL.</p>
   <div class="tour-screen">
     <picture class="tour-art">
-      <source media="(max-width: 719px)" srcset="/assets/kh-tour-v1-tall.webp">
+      <source media="(max-width: 719px), (min-height: 900px) and (max-aspect-ratio: 4/5)" srcset="/assets/kh-tour-v1-tall.webp">
       <img src="/assets/kh-tour-v1-wide.webp" alt="" decoding="async" fetchpriority="high" width="1760" height="864">
     </picture>
-    <video id="tour-clip" muted playsinline preload="none" disablepictureinpicture aria-label="KomisyonHesap panel tanıtımı, sessiz video" aria-describedby="tour-description"
-      data-wide="/assets/kh-tour-v1-wide.mp4" data-tall="/assets/kh-tour-v1-tall.mp4"></video>
+    <video id="tour-clip" muted playsinline autoplay loop preload="none" disablepictureinpicture aria-label="KomisyonHesap panel tanıtımı, sessiz video" aria-describedby="tour-description"
+      data-wide="/assets/kh-tour-v2-wide.mp4" data-tall="/assets/kh-tour-v2-tall.mp4"></video>
     <button type="button" class="tour-join" id="tour-join" onclick="trackCta('hero_trial');openAuth('kayit')">
       Üye Ol <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 12h17M13 5l7 7-7 7"/></svg>
     </button>
   </div>
-  <div class="tour-controls" role="group" aria-label="Tanıtımı kontrol et" hidden>
-    <button type="button" id="tour-switch" aria-label="Tanıtımı oynat" aria-controls="tour-clip" title="Tanıtımı oynat" data-action="play">
-      <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="currentColor">
-        <path data-play d="M7 4 21 12 7 20Z"/>
-        <path data-pause d="M6 4h4v16H6z M14 4h4v16h-4z"/>
-        <path data-repeat d="M4 5v6h6M4 11a8 8 0 1 1 2 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-    </button>
+  <div class="tour-controls" role="group" aria-label="Tanıtım bölümleri" hidden>
     <button type="button" data-part="0" aria-controls="tour-clip" aria-current="true">Net kâr</button>
     <button type="button" data-part="1" aria-controls="tour-clip">Banka hesapları</button>
-    <button type="button" data-part="2" aria-controls="tour-clip">Özet</button>
+    <button type="button" data-part="2" aria-controls="tour-clip">Cari borç</button>
+    <button type="button" data-part="3" aria-controls="tour-clip">Özet</button>
   </div>
   <div class="tour-links">
     <a href="/demo" class="tour-demo"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg> Demo panelini incele <span aria-hidden="true">↗</span></a>
@@ -1565,24 +1564,23 @@ else loadUser({active:false,unavailable:true});
  if(document.getElementById('kh-cookie-panel'))placeChoice();
  else document.addEventListener('DOMContentLoaded',placeChoice,{once:true});
  if(!clip.canPlayType('video/mp4'))return;
- const controls=root.querySelector('.tour-controls'),toggle=document.getElementById('tour-switch');
+ const controls=root.querySelector('.tour-controls');
  const chapters=Array.from(controls.querySelectorAll('[data-part]'));
- const small=matchMedia('(max-width: 719px)'),reduce=matchMedia('(prefers-reduced-motion: reduce)');
- const labels={pause:'Tanıtımı duraklat',play:'Tanıtımı oynat',repeat:'Baştan oynat'};
- const times=[0,5.32,10.83,14];
- let restart=false,source='',revision=0,unavailable=false,started=false;
+ const small=matchMedia('(max-width: 719px), (min-height: 900px) and (max-aspect-ratio: 4/5)'),reduce=matchMedia('(prefers-reduced-motion: reduce)');
+ const times=[0,5.32,10.83,16.73,22.5];
+ let restart=false,source='',revision=0,unavailable=false;
  function mode(value){
   if(root.dataset.mode!==value)root.dataset.mode=value;
+  if(value!=='playing'&&value!=='final')root.dataset.chapter='0';
  }
  function reflect(){
-  const t=clip.currentTime||0,index=t>=times[2]?2:t>=times[1]?1:0;
-  if(clip.ended||t>=12.3)mode('final');
-  else if(clip.readyState>=2&&t>.26)mode('playing');
-  else if(started&&!clip.paused)mode('ready');
-  const action=clip.ended?'repeat':clip.paused?'play':'pause';
-  if(toggle.dataset.action!==action){
-    toggle.dataset.action=action;toggle.title=labels[action];toggle.setAttribute('aria-label',labels[action]);
-  }
+  if(unavailable||!source||clip.readyState<2)return;
+  const t=clip.currentTime,index=t>=times[3]?3:t>=times[2]?2:t>=times[1]?1:0;
+  if(t>=18.2)mode('final');
+  else if(t>.26||root.dataset.mode==='final'||root.dataset.mode==='playing')mode('playing');
+  // Only expand the closing artwork once the account balance has faded out.
+  const frame=t>=17.08?'3':String(Math.min(index,2));
+  if(root.dataset.chapter!==frame)root.dataset.chapter=frame;
   chapters.forEach((btn,i)=>{
     if(i===index){
       btn.setAttribute('aria-current','true');
@@ -1595,44 +1593,42 @@ else loadUser({active:false,unavailable:true});
  }
  function play(at){
   const ticket=++revision;
-  restart=false;started=true;
+  restart=false;
   const current=small.matches?clip.dataset.tall:clip.dataset.wide;
   if(source!==current){source=current;clip.muted=true;clip.src=current;}
   if(typeof at==='number')clip.currentTime=at;
-  if(!at&&clip.currentTime<.26)mode('ready');
+  if(clip.currentTime<.26&&root.dataset.mode!=='playing')mode('ready');
   const pending=clip.play();
   if(pending)pending.catch(e=>{
     if(ticket!==revision||e.name==='AbortError')return;
     if(clip.error){fail();return}
-    if(clip.currentTime<.26)mode('blocked');
-    toggle.dataset.action='play';toggle.title=labels.play;toggle.setAttribute('aria-label',labels.play);
+    mode('blocked');
   });
  }
- function stop(){
-  ++revision;restart=false;clip.pause();reflect();
-  if(clip.currentTime<.26)mode('blocked');
- }
  function viewport(){
-  if(unavailable||!started)return;
+  if(unavailable||!source)return;
   if(document.hidden||root.getBoundingClientRect().bottom<30){
-   if(!clip.paused&&!clip.ended){restart=true;clip.pause();}
-  }else if(restart&&!reduce.matches)play();
+   if(!clip.paused){restart=true;clip.pause();}
+  }else if(restart)play();
  }
  controls.hidden=false;
- toggle.addEventListener('click',()=>{if(clip.paused||clip.ended)play(clip.ended?0:undefined);else stop()});
  chapters.forEach((btn,i)=>btn.addEventListener('click',()=>play(times[i])));
- for(const event of ['play','playing','pause','timeupdate','seeked','ended'])clip.addEventListener(event,()=>{if(!unavailable)reflect()});
+ for(const event of ['playing','timeupdate','seeked'])clip.addEventListener(event,reflect);
  clip.addEventListener('error',fail);
  document.addEventListener('visibilitychange',viewport);
  if('IntersectionObserver'in window)new IntersectionObserver(viewport).observe(root);
  if(small.addEventListener)small.addEventListener('change',()=>{
-  if(unavailable||!started)return;
-  const active=!clip.paused;
-  const at=clip.ended?13.95:clip.currentTime;
-  play(at);if(!active)stop();
+  if(unavailable||!source||clip.paused)return;
+  play(clip.currentTime);
  });
- if(reduce.addEventListener)reduce.addEventListener('change',()=>{if(reduce.matches)stop()});
- if(!reduce.matches&&!navigator.connection?.saveData)play(0);
+ function motionPreference(){
+  if(unavailable)return;
+  if(!reduce.matches&&!navigator.connection?.saveData){play(0);return}
+  ++revision;restart=false;source='';clip.pause();clip.removeAttribute('src');clip.load();mode('static');
+  chapters.forEach(btn=>{btn.removeAttribute('aria-current');btn.style.removeProperty('--watched')});
+ }
+ if(reduce.addEventListener)reduce.addEventListener('change',motionPreference);
+ motionPreference();
 })();
 </script>
 <script>
