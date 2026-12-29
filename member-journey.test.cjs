@@ -126,3 +126,26 @@ test('payment confirmation screen keeps a valid code usable after premature rese
  await ctx.submit({code:first});assert.equal(id('mail-confirm').hidden,true);assert.equal(id('checkout').hidden,false);
  assert.equal((await a.request('/api/member/odeme-onay',acceptance,h)).status,200);
 });
+
+test('verification mail is scoped to the recipient and requires provider acknowledgement',async()=>{
+ const {sendCode}=require('./verify-email');
+ const address='buyer@example.invalid',code='092165';
+ let calls=0;
+ await sendCode(address,code,'fixture',async (url,init)=>{
+  calls++;
+  assert.equal(url,'https://api.resend.com/emails');
+  assert.equal(init.method,'POST');
+  assert.equal(init.redirect,'error');
+  assert.equal(init.headers.Authorization,'Bearer fixture');
+  const payload=JSON.parse(init.body);
+  assert.deepEqual(payload.to,[address]);
+  assert.equal(payload.from,'KomisyonHesap <info@komisyonhesap.com>');
+  assert(payload.text.includes(code));assert(!payload.subject.includes(code));
+  return {ok:true,json:async()=>({id:'simulated'})};
+ });
+ assert.equal(calls,1);
+ for(const reply of [{ok:false},{ok:true,json:async()=>({})}]){
+   await assert.rejects(sendCode(address,code,'fixture',async()=>reply),/mail unavailable/);
+ }
+ await assert.rejects(sendCode(address,code,'',async()=>{throw Error('should not request')}),/mail unavailable/);
+});
