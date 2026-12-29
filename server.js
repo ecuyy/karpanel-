@@ -2558,10 +2558,15 @@ async function checkSenderDomain(){
   const connection=await dbReady;
   if(!connection)return;
   const marker=await connection.collection('serviceChecks').updateOne(
-    {_id:'mail-domain-20261229-v1'},{$setOnInsert:{checkedAt:new Date()}},{upsert:true});
+    {_id:'mail-domain-20261229-scope'},{$setOnInsert:{checkedAt:new Date()}},{upsert:true});
   if(!marker.upsertedCount)return;
   const r=await fetch('https://api.resend.com/domains?limit=100',{headers:{Authorization:'Bearer '+RESEND_API_KEY},redirect:'error',signal:AbortSignal.timeout(7000)});
-  if(!r.ok){console.log('KH_MAIL_DOMAIN UNCONFIRMED',r.status);return}
+  if(!r.ok){
+    const result=await r.json().catch(()=>({}));
+    const scope=result.name==='restricted_api_key'?'SENDING_ONLY':r.status===401&&result.name==='validation_error'?'INVALID':'UNCONFIRMED';
+    console.log('KH_MAIL_SCOPE',scope,r.status);
+    return;
+  }
   const list=await r.json();
   const sender=list.data?.find(d=>d.name==='komisyonhesap.com');
   console.log('KH_MAIL_DOMAIN',sender?.status==='verified'?'VERIFIED':'UNCONFIRMED');
