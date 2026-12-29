@@ -161,3 +161,32 @@ test('restoring a public entry point reopens only the requested guest form once 
   assert.deepEqual(b.events,[]);assert.equal(opened.length,mode?2:0);
  }
 });
+
+test('new device alerts live under membership security only, other alerts stay visible',async()=>{
+ for(const [area,path] of [['panel','/panel'],['billing','/odeme'],['billing','/uyelik']]){
+  const {ctx}=browser({area});
+  ctx.location.pathname=path;
+  ctx.current.panelAccess=path!=='/odeme';
+  let current=null;
+  const security={href:'/hesap-guvenligi?ekran=siparisler',after:node=>{current=node;node.inline=true}};
+  ctx.document.getElementById=id=>id==='security-link'?security:current;
+  ctx.document.body.appendChild=node=>{current=node};
+  ctx.document.createElement=()=>({dataset:{},style:{},setAttribute(){},addEventListener(){},append(...nodes){this.nodes=nodes},remove(){current=null}});
+  ctx.current.notice={id:'d1',kind:'newDevice',message:'Cihaz bildirimi'};
+  await ctx.KHMember.check();
+  if(path==='/uyelik'){
+   assert.equal(current.inline,true);
+   assert.equal(current.nodes[0].href,security.href);
+   assert.doesNotMatch(current.style.cssText,/position:fixed/);
+   current.nodes[1].onclick();
+   await ctx.KHMember.check();
+  }
+  assert.equal(current,null);
+  ctx.current.notice={id:'e2',kind:'blocked',message:'İşlem engellendi'};
+  await ctx.KHMember.check();
+  assert.match(current.style.cssText,/position:fixed/);
+  ctx.current.notice=null;
+  await ctx.KHMember.check();
+  assert.equal(current,null);
+ }
+});

@@ -85,7 +85,7 @@ function createAccountSecurity({getDb,master,adminPassword,adminSessionId,member
  }
  async function notice(user){
   const event=await collection('securityEvents').findOne({owner:principal(user),createdAt:{$gt:new Date(Date.now()-86400000)},$or:['denied','reject','newDevice','blocked','recovery'].map(kind=>({kind}))},{sort:{createdAt:-1}});
-  return event?{id:hash(String(event._id)).slice(0,16),message:labels[event.kind]}:null;
+  return event?{id:hash(String(event._id)).slice(0,16),kind:event.kind,message:labels[event.kind]}:null;
  }
  async function verify(owner,input,req){
   const factors=collection('securityFactors'),f=await factors.findOne({_id:owner});

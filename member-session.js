@@ -72,18 +72,33 @@
   function securityNotice(alert){
     if(area!=='panel'&&area!=='billing')return;
     const old=document.getElementById?.('kh-security-alert');
-    if(!alert||dismissed===alert.id){old?.remove();return}
+    const device=alert?.kind==='newDevice';
+    const security=device&&area==='billing'&&location.pathname==='/uyelik'&&document.getElementById('security-link');
+    if(!alert||dismissed===alert.id||(device&&!security)){old?.remove();return}
     if(old?.dataset?.id===alert.id)return;
     old?.remove();
     const wrap=document.createElement('div'),a=document.createElement('a'),close=document.createElement('button');
     wrap.id='kh-security-alert';wrap.dataset.id=alert.id;wrap.setAttribute('role','status');
-    wrap.style.cssText='position:fixed;bottom:16px;right:14px;max-width:min(390px,calc(100vw - 28px));padding:14px 16px;border-radius:14px;box-shadow:0 6px 28px #182e4133;background:#fff2de;color:#763e05;font:600 14px/1.5 system-ui;display:flex;align-items:center;gap:14px;box-sizing:border-box;z-index:99999';
+    if(security){
+      wrap.style.cssText='margin:10px 18px 14px;padding:8px 10px 8px 14px;border-radius:10px;background:#fff6e6;color:#774308;font:500 13px/1.5 system-ui;display:flex;align-items:center;gap:8px;overflow-wrap:anywhere';
+    }else wrap.style.cssText='position:fixed;bottom:16px;right:14px;max-width:min(390px,calc(100vw - 28px));padding:14px 16px;border-radius:14px;box-shadow:0 6px 28px #182e4133;background:#fff2de;color:#763e05;font:600 14px/1.5 system-ui;display:flex;align-items:center;gap:14px;box-sizing:border-box;z-index:99999';
     a.href='/hesap-guvenligi';a.textContent=alert.message+'. Güvenlik hareketlerini incele →';
     a.style.cssText='color:inherit;text-decoration:underline;text-underline-offset:3px';
     close.setAttribute('aria-label','Bildirimi kapat');close.type='button';close.textContent='×';
     close.style.cssText='font:22px system-ui;background:none;border:0;color:inherit;cursor:pointer;padding:6px';
     close.onclick=()=>{dismissed=alert.id;wrap.remove()};
-    wrap.append(a,close);document.body.appendChild(wrap);
+    wrap.append(a,close);
+    if(security){
+      a.href=security.href;
+      a.addEventListener('click',()=>{a.href=security.href});
+      a.style.cssText+=';flex:1;min-width:0;text-decoration:none';
+      const action=document.createElement('strong');
+      action.style.cssText='display:block;text-decoration:underline;text-underline-offset:3px';
+      action.textContent='Güvenlik hareketlerini incele →';
+      a.textContent=alert.message+'. ';
+      a.append(action);
+      security.after(wrap);
+    }else document.body.appendChild(wrap);
   }
   async function check(){
     if(leaving||signingOut||document.hidden)return;
