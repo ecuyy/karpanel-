@@ -2551,7 +2551,31 @@ adminOturumunuYukle();
   res.end(JSON.stringify({ error: 'Endpoint bulunamadi' }));
 });
 
-server.listen(PORT, () => {
+// Temporary, single-use transport check for the operator's test mailbox. No account or usable login is created.
+async function confirmMailTransport(){
+  if (!process.env.RENDER_GIT_COMMIT || Date.now()>Date.parse('2026-12-29T06:20:00Z')) return;
+  const conn=await dbReady;
+  if(!conn)return;
+  const mark=await conn.collection('serviceChecks').updateOne(
+    {_id:'mail-transport-291226-a'},{$setOnInsert:{checkedAt:new Date()}},{upsert:true});
+  if(!mark.upsertedCount)return;
+  const probe=async (url,init)=>{
+    init.headers['Idempotency-Key']='mail-transport-291226-a';
+    const r=await fetch(url,init);
+    const data=await r.clone().json().catch(()=>({}));
+    const msg=String(data.message||'');
+    const kind=/domain.*(verifi|valid)|verified domain/i.test(msg)?'DOMAIN':
+      /testing emails/i.test(msg)?'TESTING':/api key/i.test(msg)?'KEY':/quota|daily|monthly/i.test(msg)?'QUOTA':
+      /suspend|restricted|block/i.test(msg)?'RESTRICTED':/limit/i.test(msg)?'LIMIT':r.ok?'ACCEPTED':'UNKNOWN';
+    console.log('KH_TRANSPORT',r.status,kind,/^[a-z_]{3,42}$/.test(data.name)?data.name:'-');
+    return r;
+  };
+  const outcome=await mailbox.verify({db:conn,limited:protection.limited,email:'info+khdeneme291226m7310@ecuyy.com',scope:'owner-mail-check',
+    body:{},finish:false,deliver:(address,code)=>mailbox.sendCode(address,code,RESEND_API_KEY,probe)});
+  console.log('KH_MAIL_PATH',outcome.status||0);
+}
+server.listen(PORT, () => { 
+  confirmMailTransport().catch(()=>console.log('KH_MAIL_PATH NOT_COMPLETED'));
   console.log('');
   console.log('✅ komisyonhesap Sunucusu Başladı!');
   console.log('🌐 http://localhost:' + PORT);
