@@ -11,7 +11,7 @@ const state=async(api,h)=>JSON.parse((await api.request('/api/member/durum',unde
 test('fresh guest, remember choice, expiry, repeat exit and signed-out return',async()=>{
  const api=await app();
  assert.deepEqual(await state(api,{}),{active:false});
- const signup=await api.request('/api/kayit',user());
+ const signup=await api.signup(user());
  assert.doesNotMatch(signup.headers['Set-Cookie'],/Max-Age|Expires/);
  const h=headers(signup),s=await state(api,h);
  assert.equal(s.active,true);assert.equal(s.panelAccess,false);
@@ -34,9 +34,9 @@ test('fresh guest, remember choice, expiry, repeat exit and signed-out return',a
 });
 test('a previous tab cannot view, edit or log out a new account after switching customers',async()=>{
  const api=await app();
- const old=headers(await api.request('/api/kayit',user(1)));
+ const old=headers(await api.signup(user(1)));
  const oldView=(await state(api,old)).view;
- const next=headers(await api.request('/api/kayit',user(2),old));
+ const next=headers(await api.signup(user(2),old));
  const stale={...next,'x-kh-view':oldView};
  for(const [url,data] of [['/api/member/oturum'],['/api/fatura/kaydet',{fatura:{ad:'Wrong'}}],['/_api/connection',{action:'save'}],['/api/member/cikis',{}],['/api/odeme-token',{}]]){
   const r=await api.request(url,data,stale);assert.equal(r.status,409);assert.equal(r.headers['X-KH-Session'],'changed');
@@ -56,7 +56,7 @@ test('session guard runs on all private pages, revokes the internal session and 
   if(url.endsWith('/connection')){started();return new Promise(resolve=>finish=()=>resolve(Response.json({sellerId:'private-data'})))}
   throw Error('unexpected');
  });
- const h=headers(await api.request('/api/kayit',user()));
+ const h=headers(await api.signup(user()));
  const {view}=await state(api,h);
  const script=await api.request('/member-session.js');
  assert.equal(script.status,200);assert.match(script.headers['Content-Type'],/javascript/);new vm.Script(String(script.body));

@@ -56,7 +56,7 @@ function publicMember(user) {
   return {
     ad: user.ad, email: user.email, premium: panelAccess, panelAccess,
     odemeTarihi: user.odemeTarihi || null, uyelikBitis: user.uyelikBitis || (fallback ? new Date(fallback) : null),
-    fatura: user.fatura || null
+    emailVerified: !!user.emailVerifiedAt, fatura: user.fatura || null
   };
 }
 function createMemberSecurity(getDb) {

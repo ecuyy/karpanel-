@@ -21,7 +21,7 @@ test('first registration, verified payment, private bridge, page refresh, logout
   if(url===UPSTREAM+'/_api/connection')return Response.json({connected:false});
   assert.equal(url,UPSTREAM+'/panel');return new Response('<main>Panel</main>',{headers:{'content-type':'text/html'}});
  });
- const registration=await a.request('/api/kayit',{...user,premium:true,panelAccess:true,trialAktif:true});
+ const registration=await a.signup({...user,premium:true,panelAccess:true,trialAktif:true});
  const h=headers(registration);
  assert.equal(JSON.parse(registration.body).user.panelAccess,false);
  assert.equal((await a.request('/panel?odeme=basarili',undefined,h)).headers.Location,'/odeme');
@@ -76,7 +76,7 @@ test('anonymous brand and membership pages have working JavaScript and every pub
 test('new and returning unpaid members supply missing details before the provider can be called',async()=>{
  for(const returning of [false,true]){
   const a=await app();
-  let h=headers(await a.request('/api/kayit',user));
+  let h=headers(await a.signup(user));
   if(returning){
    await a.request('/api/member/cikis',{},h);
    h=headers(await a.request('/api/giris',{email:user.email,sifre:user.sifre}));
@@ -113,7 +113,7 @@ test('new and returning unpaid members supply missing details before the provide
  }
 });
 test('unavailable checkout and expired consent leave the account unpaid and retryable',async()=>{
- const a=await app(),h=headers(await a.request('/api/kayit',user));
+ const a=await app(),h=headers(await a.signup(user));
  await a.request('/api/member/odeme-onay',{version:user.termsVersion},h);
  for(const result of [{status:'failure'},{status:'success',token:'test'},{status:'success',token:'test',paymentPageUrl:'https://example.invalid/'}]){
   a.setInitializationReply(result);

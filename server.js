@@ -210,6 +210,17 @@ const customerPanel = require('./customer-panel').createCustomerPanel({
   getDb: () => db, members, protection, fetchImpl: fetch, enabled: process.env.KH_API_PANEL_ENABLED !== 'false'
 });
 const membershipPage = fs.readFileSync(path.join(__dirname, 'member-page.html'), 'utf8');
+const mailbox=require('./verify-email');
+async function verifyInbox(email,scope,body,finish,res){
+ try{
+  const result=await mailbox.verify({db,limited:protection.limited,email,scope,body,finish,
+   deliver:(address,code)=>mailbox.sendCode(address,code,RESEND_API_KEY,fetch)});
+  if(result.verified)return true;
+  const {status,...reply}=result;
+  jsonResponse(res,status,reply);
+ }catch{jsonResponse(res,503,{error:'Doğrulama hizmetine ulaşılamadı. Lütfen tekrar dene.'})}
+ return false;
+}
 const checkoutPage = fs.readFileSync(path.join(__dirname, 'checkout-page.html'), 'utf8');
 
 // MongoDB bağlantısı. SEO sayfaları ilk deploy isteğinde boş dönmesin diye
@@ -219,6 +230,7 @@ const dbReady = MongoClient.connect(MONGO_URI).then(async client => {
   console.log('✅ MongoDB bağlandı!');
   await db.collection('memberSessions').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
   await protection.indexes();
+  await db.collection('emailChallenges').createIndex({expiresAt:1},{expireAfterSeconds:0});
   const migrated = await migrateLegacyPasswords(db);
   passwordMigrationComplete = true;
   console.log('Üye parola geçişi tamamlandı:', migrated);
@@ -490,6 +502,14 @@ const server = http.createServer(async (req, res) => {
   if (parsed.pathname.startsWith('/api/urunler/')) {
     jsonResponse(res, 410, { error: 'Dosyadan ürün aktarımı kaldırıldı. Mağazanızı panelden bağlayın.' }); return;
   }
+  if(parsed.pathname==='/demo'&&(req.method==='GET'||req.method==='HEAD')){
+    const demo=fs.readFileSync(path.join(__dirname,'demo.html'),'utf8');
+    const nonce=crypto.randomBytes(18).toString('base64');
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',
+      'Content-Security-Policy':"default-src 'none'; img-src 'self'; script-src 'nonce-"+nonce+"'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+      'X-Robots-Tag':'noindex, follow','Referrer-Policy':'no-referrer'});
+    res.end(req.method==='HEAD'?undefined:demo.replace('<script>','<script nonce="'+nonce+'">'));return;
+  }
   const privatePaths = ['/uyelik', '/admin', '/api/', '/health', '/odeme', '/panel-giris', '/sifre-sifirla'];
   if (privatePaths.some(p => parsed.pathname === p || parsed.pathname.startsWith(p))) {
     res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
@@ -542,7 +562,7 @@ const server = http.createServer(async (req, res) => {
     } catch {jsonResponse(res,503,{error:'Oturum kontrol edilemedi.'});}
     return;
   }
-  const memberPaths = ['/api/fatura/kaydet', '/api/odeme-token', '/api/sifre-degistir', '/uyelik', '/api/member/oturum', '/api/member/satin-alma-olcumu', '/api/member/veri-talebi', '/api/member/odeme-onay', '/odeme'];
+  const memberPaths = ['/api/member/eposta', '/api/fatura/kaydet', '/api/odeme-token', '/api/sifre-degistir', '/uyelik', '/api/member/oturum', '/api/member/satin-alma-olcumu', '/api/member/veri-talebi', '/api/member/odeme-onay', '/odeme'];
   if (memberPaths.includes(parsed.pathname)) {
     res.setHeader('Cache-Control', 'no-store');
     if (req.method !== 'GET' && req.method !== 'HEAD' && !adminOriginGecerli(req)) { jsonResponse(res, 403, { error: 'İstek kaynağı doğrulanamadı' }); return; }
@@ -567,6 +587,11 @@ const server = http.createServer(async (req, res) => {
       }
     }
     if (parsed.pathname === '/odeme' || parsed.pathname === '/api/odeme-token') {
+      if(!req.member.emailVerifiedAt&&!paidPanelAccess(req.member)){
+        if(parsed.pathname==='/odeme'){res.writeHead(303,{Location:'/odeme'});res.end()}
+        else jsonResponse(res,403,{verifyEmail:true,error:'Ödemeden önce e-posta adresini doğrula.'});
+        return;
+      }
       if (paidPanelAccess(req.member)) {jsonResponse(res,409,{error:'Üyeliğiniz zaten aktif.'});return;}
       const c = req.member.checkoutConsent;
       if (!c || c.version !== legal.VERSION || !(new Date(c.acceptedAt).getTime() >= Date.now() - 30 * 60000 && new Date(c.acceptedAt).getTime() <= Date.now())) {
@@ -596,7 +621,16 @@ const server = http.createServer(async (req, res) => {
     const transactionId = 'kh_' + crypto.createHash('sha256').update('KomisyonHesap analytics receipt:' + String(receipt._id)).digest('hex').slice(0, 32);
     jsonResponse(res, 200, { purchase: { transactionId, currency: 'TRY', value, tax: Math.round((total - value) * 100) / 100, total } }); return;
   }
+  if(parsed.pathname==='/api/member/eposta'&&req.method==='POST'){
+    if(req.member.emailVerifiedAt){jsonResponse(res,200,{verified:true});return}
+    if(!members.allow(req,'verify-member',15)){jsonResponse(res,429,{error:'Bir süre sonra tekrar dene.'});return}
+    const body=await getBody(req);
+    if(!await verifyInbox(req.member.email,'checkout/'+String(req.member._id),body,body.finish===true,res))return;
+    await db.collection('users').updateOne({_id:req.member._id,email:req.member.email},{$set:{emailVerifiedAt:new Date()}});
+    jsonResponse(res,200,{verified:true});return;
+  }
   if (parsed.pathname === '/api/member/odeme-onay' && req.method === 'POST') {
+    if(!req.member.emailVerifiedAt){jsonResponse(res,403,{verifyEmail:true,error:'Önce e-posta adresini doğrula.'});return}
     const body = await getBody(req);
     if (body.version !== legal.VERSION) { jsonResponse(res, 400, { error: 'Güncel belgeleri inceleyip kabul edin' }); return; }
     const consent = { version: legal.VERSION, acceptedAt: new Date(), product: 'KomisyonHesap Premium 365 gün', total: 1500, currency: 'TRY' };
@@ -611,7 +645,7 @@ const server = http.createServer(async (req, res) => {
     await db.collection('privacyRequests').insertOne({ ticket, email: req.member.email, tip: body.tip, aciklama: String(body.aciklama || '').slice(0, 3000), status: 'bekliyor', createdAt: new Date() });
     jsonResponse(res, 200, { ok: true, ticket }); return;
   }
-  if (['/api/kayit', '/api/giris', '/api/sifre-sifirla-mail', '/api/sifre-sifirla-token'].includes(parsed.pathname) && req.method === 'POST') {
+  if (['/api/kayit', '/api/kayit/dogrula', '/api/giris', '/api/sifre-sifirla-mail', '/api/sifre-sifirla-token'].includes(parsed.pathname) && req.method === 'POST') {
     if (!adminOriginGecerli(req)) { jsonResponse(res, 403, { error: 'İstek kaynağı doğrulanamadı' }); return; }
     if (!members.allow(req, parsed.pathname, parsed.pathname.includes('sifirla-mail') ? 4 : 15)) { jsonResponse(res, 429, { error: 'Çok fazla deneme yapıldı. Bir süre sonra tekrar deneyin' }); return; }
   }
@@ -721,13 +755,15 @@ const server = http.createServer(async (req, res) => {
   }
   // ── KULLANICI API ──
 
-  if (parsed.pathname === '/api/kayit' && req.method === 'POST') {
+  if (['/api/kayit','/api/kayit/dogrula'].includes(parsed.pathname) && req.method === 'POST') {
     const body = await getBody(req);
     if (typeof body.ad !== 'string' || !body.ad.trim() || body.ad.length > 200 || !validEmail(body.email) || !validPassword(body.sifre)) { jsonResponse(res, 400, { error: 'Ad, geçerli e-posta ve en az 8 karakterli şifre gerekli' }); return; }
     if (!db) { jsonResponse(res, 503, { error: 'Hizmet hazırlanıyor. Lütfen tekrar deneyin' }); return; }
     if (await findMember(body.email)) { jsonResponse(res, 400, { error: 'Bu e-posta zaten kayıtlı' }); return; }
     if (body.termsVersion !== legal.VERSION) { jsonResponse(res, 400, { error: 'Kullanım koşullarını okuyup kabul edin' }); return; }
-    const user = { ad: body.ad.trim(), email: body.email.trim().toLowerCase(), passwordHash: await hashPassword(body.sifre), premium: false, kayitTarihi: new Date(), odemeTarihi: null, uyelikBitis: null, loginCount: 0, termsVersion: body.termsVersion, termsAcceptedAt: new Date(), privacyNoticeVersion: '2026-11-18' };
+    const email=body.email.trim().toLowerCase();
+    if(!await verifyInbox(email,'signup',body,parsed.pathname==='/api/kayit/dogrula',res))return;
+    const user = { ad: body.ad.trim(), email, emailVerifiedAt:new Date(), passwordHash: await hashPassword(body.sifre), premium: false, kayitTarihi: new Date(), odemeTarihi: null, uyelikBitis: null, loginCount: 0, termsVersion: body.termsVersion, termsAcceptedAt: new Date(), privacyNoticeVersion: '2026-11-18' };
     const inserted = await db.collection('users').insertOne(user); user._id = inserted.insertedId;
     customerPanel.invalidate(req);
     await members.issue(req, res, user, false);
@@ -780,6 +816,11 @@ const server = http.createServer(async (req, res) => {
     const firstName = adParts.join(' ');
     const identityNumber = field(body.faturaTc);
     const phone = field(body.faturaTel).replace(/[\s()-]/g,'').replace(/^(?:\+?90|0)/,'');
+    const company=body.invoiceType==='company';
+    const companyName=field(body.companyName),vkn=field(body.companyTax),vd=field(body.taxOffice);
+    if(company&&(!companyName||companyName.length>180||!/^\d{10}$/.test(vkn)||!vd||vd.length>120)){
+      jsonResponse(res,422,{error:'Fatura unvanı, 10 haneli vergi numarası ve vergi dairesini kontrol et.'});return;
+    }
     const buyerCity = field(body.faturaIl);
     const buyerAddress = field(body.faturaAdres);
     if (!firstName || !lastName || ad.length > 100) {
@@ -822,7 +863,7 @@ const server = http.createServer(async (req, res) => {
         country: 'Turkey'
       },
       billingAddress: {
-        contactName: field(user.fatura?.ad) || ad,
+        contactName: company?companyName:ad,
         city: buyerCity,
         country: 'Turkey',
         address: buyerAddress
@@ -858,7 +899,11 @@ const server = http.createServer(async (req, res) => {
         page = {checkoutFormContent:html};
       }
       try {
-        await db.collection('pendingPayments').updateOne({ _id: crypto.createHash('sha256').update(result.token).digest('hex') }, { $setOnInsert: { email, conversationId: request.conversationId, basketId: request.basketId, total: 1500, currency: 'TRY', legalVersion: legal.VERSION, createdAt: new Date(), processed: false } }, { upsert: true });
+        if(company){
+          const fatura={ad:companyName,vkn,vd,il:buyerCity,adres:buyerAddress,tel:phone,email:field(user.fatura?.email)||email};
+          await db.collection('users').updateOne({_id:user._id},{$set:{fatura}});
+        }
+        await db.collection('pendingPayments').updateOne({ _id: crypto.createHash('sha256').update(result.token).digest('hex') }, { $setOnInsert: { email, conversationId: request.conversationId, basketId: request.basketId, total: 1500, currency: 'TRY', legalVersion: legal.VERSION, invoiceType:company?"company":"personal", createdAt: new Date(), processed: false } }, { upsert: true });
       } catch (e) { jsonResponse(res, 503, { error: 'Ödeme kaydı hazırlanamadı. Lütfen yeniden deneyin.' }); return; }
       console.log('iyzico ödeme formu durumu: success');
       jsonResponse(res,200,page);
@@ -2506,7 +2551,24 @@ adminOturumunuYukle();
   res.end(JSON.stringify({ error: 'Endpoint bulunamadi' }));
 });
 
+// One non-transactional availability check for this checkout migration.
+// No card, customer, checkout session or payment is created. Never gate startup on this.
+async function checkCheckoutConnection(){
+  if(!process.env.RENDER_GIT_COMMIT||!iyzipay.installmentInfo)return;
+  const connection=await dbReady;
+  if(!connection)return;
+  const marker=await connection.collection('serviceChecks').updateOne(
+    {_id:'checkout-mobile-20261229-v1'},{$setOnInsert:{checkedAt:new Date()}},{upsert:true});
+  if(!marker.upsertedCount)return;
+  const conversationId='kh_check_'+crypto.randomUUID();
+  iyzipay.installmentInfo.retrieve({locale:'tr',conversationId,price:'1500.00'},(err,result)=>{
+    const valid=!err&&result?.status==='success'&&result.conversationId===conversationId;
+    const count=valid&&Array.isArray(result.installmentDetails)?result.installmentDetails.length:0;
+    console.log('KH_PAYMENT_CHECK',valid?'CONNECTED':'UNCONFIRMED',count);
+  });
+}
 server.listen(PORT, () => {
+  checkCheckoutConnection().catch(()=>console.log('KH_PAYMENT_CHECK UNAVAILABLE'));
   console.log('');
   console.log('✅ komisyonhesap Sunucusu Başladı!');
   console.log('🌐 http://localhost:' + PORT);

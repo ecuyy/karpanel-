@@ -172,6 +172,14 @@ output[data-ok]{background:var(--tint);color:var(--green)}
    <span id="initials" class="avatar" aria-hidden="true"></span>
    <div><h2 id="account-name"></h2><p id="identity"></p></div>
   </div>
+  <form id="mail-confirm" hidden>
+   <h2>Önce e-postanı doğrula</h2>
+   <p class="full footnote">Yukarıdaki e-posta adresine tek kullanımlık kod gönderelim. Kod 10 dakika geçerli.</p>
+   <label class="full" id="confirm-label" hidden>6 haneli doğrulama kodu<input id="buyer-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"></label>
+   <button class="primary full" id="send-confirm" type="submit">Doğrulama kodu al</button>
+   <button class="full action" type="button" id="resend-confirm" hidden>Yeni kod gönder</button>
+   <output class="full" aria-live="polite"></output>
+  </form>
   <form id="checkout" hidden>
    <h2 id="label">Üyelik ödemesi</h2>
    <div class="links">
@@ -254,6 +262,23 @@ function form(id,action){
   finally{button.disabled=false}
  });
 }
+let proof='';
+$('resend-confirm').onclick=()=>{
+ proof='';$('buyer-code').value='';$('buyer-code').required=false;$('resend-confirm').hidden=$('confirm-label').hidden=true;
+ $('send-confirm').textContent='Doğrulama kodu al';$('send-confirm').click();
+};
+form('mail-confirm',async data=>{
+ const response=await api('/api/member/eposta',proof?{finish:true,challenge:proof,code:data.code.trim()}:{});
+ if(cleared)return '';
+ if(response.verified){
+   proof='';$('buyer-code').value='';$('mail-confirm').hidden=true;$('checkout').hidden=false;
+   $('checkout').scrollIntoView({block:'nearest'});return '';
+ }
+ proof=response.challenge;
+ $('confirm-label').hidden=$('resend-confirm').hidden=false;
+ $('send-confirm').textContent='Kodu doğrula';$('buyer-code').required=true;$('buyer-code').focus();
+ return 'Kod gönderildi. Gelen kutunu ve spam klasörünü kontrol et.';
+});
 function trackCheckout(){
  try{
   if(typeof gtag!=='function')return;
@@ -280,7 +305,7 @@ form('privacy',async data=>{const r=await api('/api/member/veri-talebi',data);re
 $('logout').onclick=()=>window.KHMember.logout();
 let cleared=false;
 window.addEventListener('kh-reset',()=>{
- cleared=true;
+ cleared=true;proof='';$('mail-confirm').hidden=true;
  $('content').hidden=$('settings').hidden=$('resume').hidden=$('checkout').hidden=$('error').hidden=true;
  $('headline').textContent='Oturum kontrol ediliyor…';
  for(const id of ['identity','account-name','initials','end','days','status','state'])$(id).textContent='';
@@ -306,7 +331,9 @@ function showMembership(user){
  document.title=$('headline').textContent+' | KomisyonHesap';
  $('status').textContent=paid?'Aktif':expired?'Süresi doldu':'Ödeme bekliyor';
  $('status').toggleAttribute('data-due',!paid);
- $('checkout').hidden=$('price').hidden=$('state').hidden=paid;
+ $('price').hidden=$('state').hidden=paid;
+ $('mail-confirm').hidden=paid||!!user.emailVerified;
+ $('checkout').hidden=paid||!user.emailVerified;
  $('resume').hidden=!paid;
  $('expiry').hidden=!(paid&&validEnd);
  if(paid&&validEnd){

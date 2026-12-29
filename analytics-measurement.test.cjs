@@ -6,7 +6,7 @@ const route = '/api/member/satin-alma-olcumu';
 const parse = r => JSON.parse(r.body);
 async function account() {
   const a = await app();
-  const r = await a.request('/api/kayit', { ad: 'Measurement Test', email: 'owner@example.invalid', sifre: 'test-password-123', termsVersion: '2026-12-28' });
+  const r = await a.signup({ ad: 'Measurement Test', email: 'owner@example.invalid', sifre: 'test-password-123', termsVersion: '2026-12-28' });
   return { a, headers: { cookie: r.headers['Set-Cookie'].split(';')[0], host: 'komisyonhesap.com' } };
 }
 async function pay(a, headers) {

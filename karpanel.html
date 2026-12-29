@@ -107,7 +107,7 @@
       "name": "Ürünlerim panele nasıl gelir?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Premium üyelikten sonra Satıcı ID, API Key ve API Secret bilgilerinizi bir kez girin. Bağlantı doğrulandığında Trendyol ürünleriniz otomatik olarak alınır."
+        "text": "Premium üyelikten sonra Satıcı ID, API Key ve API Secret bilgilerinizi bir kez girin. İlk aktarımda ürünleriniz ve son 63 güne ait siparişleriniz alınır. Panelden aktarımın durumunu izleyebilirsiniz."
       }
     },
     {
@@ -918,6 +918,23 @@ footer.kh-footer::before{display:none}
 
 
 </style>
+<style>
+#auth-form-kayit.checking>:not(#signup-check):not(.btn-auth),#signup-check[hidden]{display:none!important}
+#signup-check{display:grid;gap:10px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+#signup-check p{margin:0 0 6px}
+#signup-check input{width:100%;padding:12px;background:#f8fafc;border:1px solid #a8bccd;border-radius:10px;letter-spacing:.2em;text-align:center;font-size:20px;box-sizing:border-box}
+#signup-check div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px}
+#signup-check button{font:inherit;font-size:13px;min-height:40px;padding:4px;background:none;border:0;color:#087365;text-decoration:underline;cursor:pointer}
+</style>
+<style>
+.hero.khm a.kh-demo{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:12px 18px;color:white;background:#ffffff0c;border:1px solid #ffffff50;border-radius:13px;text-decoration:none;font:inherit;font-size:15px;font-weight:650}
+.hero.khm a.kh-demo:hover{background:#ffffff1c}
+.hero.khm .kh-safe{display:flex;align-items:flex-start;gap:11px;color:#dceaf6;font-size:14px;line-height:1.6;max-width:460px}
+.hero.khm .kh-safe svg{color:#75dfc9;flex:none;margin-top:2px}
+.hero.khm .kh-safe strong{display:block;color:#fff;font-size:15px;margin-bottom:3px}
+.hero.khm .kh-safe a{color:#97eddb;font-weight:600;text-underline-offset:4px}
+.hero.khm .kh-safe a:focus-visible,.hero.khm a.kh-demo:focus-visible{outline:3px solid #ff9b50;outline-offset:3px}
+</style>
 </head>
 <body>
 
@@ -973,6 +990,7 @@ footer.kh-footer::before{display:none}
 
         <div class="khm-cta-row">
           <button type="button" class="khm-btn-or khm-trial-neon" onclick="trackCta('hero_trial');openAuth('kayit')">Hesap oluştur <span style="font-size:15px">→</span></button>
+          <a href="/demo" class="khm-btn-gh kh-demo">Demo panelini incele <span aria-hidden="true">↗</span></a>
         </div>
         <p style="margin:14px 0 0;font-size:14px;line-height:1.5"><a href="/trendyol-komisyon-hesaplama" onclick="trackCta('hero_free_calculator')" style="color:#F4E8D9;text-underline-offset:4px">Üye olmadan tek ürünün kârını hesapla →</a></p>
 
@@ -983,17 +1001,9 @@ footer.kh-footer::before{display:none}
 
         <div class="khm-rule"></div>
 
-        <div class="khm-avs">
-          <div style="display:flex">
-
-
-
-
-          </div>
-          <div>
-            <div style="font-size:14px;font-weight:700;color:#14110E">Trendyol satıcıları için geliştirildi</div>
-            <div style="font-size:13px;color:#8A8378">Kârlı ve zararlı ürünleri tek ekranda ayırt et.</div>
-          </div>
+        <div class="kh-safe">
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5z"/><path d="m8 11 3 3 5-5"/></svg>
+          <div><strong>Mağazan senin kontrolünde</strong>Trendyol şifreni istemiyoruz. API anahtarların şifreli saklanır. Fiyat ve stoklarını değiştirmeyiz. <a href="/guvenlik">Güvenlik ayrıntıları</a></div>
         </div>
       </div>
 
@@ -1055,7 +1065,7 @@ footer.kh-footer::before{display:none}
               <div class="pk-price">₺160,02</div>
               <div class="pk-kar"><em>KÂR</em><b>+₺21,86</b></div>
               <span class="pk-marj">%13.7</span>
-              <button class="pk-det">Ayrıntı</button>
+              <a class="pk-det" style="text-decoration:none" href="/demo?urun=1">Ayrıntı</a>
             </div>
             <div class="pk-row">
               <div class="pk-img" style="background:linear-gradient(135deg,#9B6BE5,#7B47C9)">OM</div>
@@ -1063,7 +1073,7 @@ footer.kh-footer::before{display:none}
               <div class="pk-price">₺549,90</div>
               <div class="pk-kar"><em>KÂR</em><b>+₺48,53</b></div>
               <span class="pk-marj">%8.8</span>
-              <button class="pk-det">Ayrıntı</button>
+              <a class="pk-det" style="text-decoration:none" href="/demo?urun=2">Ayrıntı</a>
             </div>
             <div class="pk-row">
               <div class="pk-img" style="background:linear-gradient(135deg,#F0993B,#E0640C)">UC</div>
@@ -1071,7 +1081,7 @@ footer.kh-footer::before{display:none}
               <div class="pk-price">₺499,90</div>
               <div class="pk-kar"><em>KÂR</em><b>+₺51,65</b></div>
               <span class="pk-marj">%10.3</span>
-              <button class="pk-det">Ayrıntı</button>
+              <a class="pk-det" style="text-decoration:none" href="/demo?urun=3">Ayrıntı</a>
             </div>
             <div class="pk-row">
               <div class="pk-img" style="background:linear-gradient(135deg,#2FB98A,#0E9E63)">HM</div>
@@ -1079,7 +1089,7 @@ footer.kh-footer::before{display:none}
               <div class="pk-price">₺799,90</div>
               <div class="pk-kar"><em>KÂR</em><b>+₺78,44</b></div>
               <span class="pk-marj">%9.8</span>
-              <button class="pk-det">Ayrıntı</button>
+              <a class="pk-det" style="text-decoration:none" href="/demo?urun=4">Ayrıntı</a>
             </div>
             </div>
           </div>
@@ -1088,7 +1098,7 @@ footer.kh-footer::before{display:none}
           <div style="display:flex;align-items:center;gap:7px;font-size:12px;font-weight:800;color:#34D399"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>157 ürün analiz edildi</div>
           <div style="font-size:10px;color:rgba(255,255,255,.45);margin-top:10px">Toplam net kâr</div>
           <div style="font-family:'Plus Jakarta Sans',sans-serif;font-size:21px;font-weight:800;color:#34D399;letter-spacing:-.5px;margin-top:2px">+₺45.800</div>
-          <button style="margin-top:12px;width:100%;padding:9px;border:none;border-radius:10px;background:#F27A1A;color:#fff;font-family:inherit;font-size:11.5px;font-weight:800;cursor:pointer">Tüm Ürünleri Gör →</button>
+          <a href="/demo" style="display:block;text-align:center;text-decoration:none;margin-top:12px;width:100%;padding:9px;border:none;border-radius:10px;background:#F27A1A;color:#fff;font-family:inherit;font-size:11.5px;font-weight:800;cursor:pointer">Tüm Ürünleri Gör →</a>
         </div>
       </div>
     </div>
@@ -1356,7 +1366,7 @@ footer.kh-footer::before{display:none}
       <div class="kh-faq-list">
         <details name="komisyonhesap-faq"><summary>Trendyol komisyon oranı nasıl hesaplanır?<span class="faq-plus" aria-hidden="true"></span></summary><div class="ans">Trendyol komisyon oranı ürün kategorisine, kampanyaya ve satıcı koşullarına göre değişebilir. Satış fiyatını, satıcı panelinizde ürününüz için görünen güncel komisyon oranıyla çarparak komisyon tutarını bulabilirsiniz. Ürün kârlılığını değerlendirirken alış maliyetini, kargoyu, hizmet bedelini ve vergi etkilerini de birlikte inceleyin.</div></details>
         <details name="komisyonhesap-faq"><summary>komisyonhesap ücretsiz mi?<span class="faq-plus" aria-hidden="true"></span></summary><div class="ans">Tek ürün hesaplama aracı ücretsizdir. Mağaza bağlantısı, toplu ürün analizi ve muhasebe için yıllık Premium üyelik gerekir. Ücret KDV dâhil 1.500 TL’dir.</div></details>
-        <details name="komisyonhesap-faq"><summary>Ürünlerim panele nasıl gelir?<span class="faq-plus" aria-hidden="true"></span></summary><div class="ans">Premium üyelikten sonra Satıcı ID, API Key ve API Secret bilgilerinizi bir kez girin. Bağlantı doğrulandığında Trendyol ürünleriniz otomatik olarak alınır.</div></details>
+        <details name="komisyonhesap-faq"><summary>Ürünlerim panele nasıl gelir?<span class="faq-plus" aria-hidden="true"></span></summary><div class="ans">Premium üyelikten sonra Satıcı ID, API Key ve API Secret bilgilerinizi bir kez girin. İlk aktarımda ürünleriniz ve son 63 güne ait siparişleriniz alınır. Panelden aktarımın durumunu izleyebilirsiniz.</div></details>
         <details name="komisyonhesap-faq"><summary>Hesaplama doğru mu?<span class="faq-plus" aria-hidden="true"></span></summary><div class="ans">Hesapta satış, alış maliyeti, komisyon, kargo, hizmet bedeli, KDV farkı ve stopaj dikkate alınır. Eksik maliyetleri tamamlayın ve tahmini sonuçları kesinleşen kayıtlarla karşılaştırın.</div></details>
         <details name="komisyonhesap-faq"><summary>Verilerim güvende mi?<span class="faq-plus" aria-hidden="true"></span></summary><div class="ans">Mağaza bağlantısı hesabınıza özeldir. API anahtarlarınız sunucuda şifreli saklanır. Ürün, maliyet ve muhasebe kayıtlarınız hesabınızla ilişkilendirilir.</div></details>
         <details name="komisyonhesap-faq"><summary>Neden komisyonhesap'ı seçmeliyim?<span class="faq-plus" aria-hidden="true"></span></summary><div class="ans">Çoğu Trendyol satıcısı komisyon oranını biliyor ama KDV, stopaj ve Trendyol hizmet bedelini hesaba katmıyor. Bu üç kalem birlikte ciddi bir maliyet oluşturuyor. komisyonhesap bunların hepsini otomatik hesaplayarak gerçek net karınızı gösterir. Üstelik yıllık tek ödeme — aylık sürpriz fatura yok.</div></details>
@@ -1471,7 +1481,13 @@ footer.kh-footer::before{display:none}
       </div>
       <p style="font-size:12px;line-height:1.6">Üyelik bilgilerinizin işlenmesi hakkında <a href="/yasal/kvkk" target="_blank" rel="noopener">KVKK aydınlatma metnini</a> ve <a href="/yasal/gizlilik" target="_blank" rel="noopener">gizlilik politikasını</a> inceleyin.</p>
       <label style="display:flex;align-items:flex-start;gap:9px;font-size:13px;line-height:1.6"><input type="checkbox" id="kayit-kosul" style="width:20px;height:20px;flex:none;margin-top:2px"><span><a href="/yasal/kullanim" target="_blank" rel="noopener">Kullanım koşullarını</a> okudum ve kabul ediyorum.</span></label>
-      <button class="btn-auth" onclick="kayitOl()">Üye Ol ve Devam Et <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6.5l5.5 5.5L13 17.5"/></svg></button>
+      <div id="signup-check" hidden role="group" aria-labelledby="mail-prompt">
+        <p id="mail-prompt" aria-live="polite"></p>
+        <label for="signup-pin" class="auth-label">6 haneli doğrulama kodu</label>
+        <input class="auth-input" id="signup-pin" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" onkeydown="if(event.key==='Enter')kayitOl()">
+        <div><button type="button" onclick="kayitOl(true)">Yeni kod gönder</button><button type="button" onclick="resetSignup()">Bilgileri düzenle</button></div>
+      </div>
+      <button class="btn-auth" onclick="kayitOl()">Doğrulama kodu al <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6.5l5.5 5.5L13 17.5"/></svg></button>
       <div class="auth-switch">Hesabın var mı? <button type="button" onclick="switchAuth('giris')">Giriş yap</button></div>
     </div>
 
@@ -1552,6 +1568,7 @@ function trackPurchaseConversion(){
 let checkRequired=false;
 function openAuth(tab){if(currentUser){goApp();return;}if(checkRequired){location.assign('/bot-kontrol?next='+(tab==='kayit'?'signup':'login'));return;}document.getElementById('auth-overlay').classList.add('open');switchAuth(tab);document.getElementById('auth-error').style.display='none';}
 function closeAuth(){
+  resetSignup();
   document.getElementById('auth-overlay').classList.remove('open');
   document.getElementById('kh-code-box').style.display='none';
   for(const id of ['giris-sifre','kayit-sifre','kh-login-code']){
@@ -1563,6 +1580,7 @@ function switchAuth(tab){
   document.querySelector('.kauth-title').textContent=tab==='kayit'?'Hesap oluştur':'Panel girişi';
   document.querySelector('.kauth-sub').textContent=tab==='kayit'?'Mağazanızı bağlamak için kayıt sonrası Premium üyeliğinizi etkinleştirin.':'E-posta adresiniz ve şifrenizle giriş yapın.';
   if(tab==='kayit')trackTrialStep('open');
+  if(tab==='giris'&&signupStage){resetSignup();document.getElementById('kayit-sifre').value='';}
   document.getElementById('auth-form-giris').style.display=tab==='giris'?'flex':'none';
   document.getElementById('auth-form-kayit').style.display=tab==='kayit'?'flex':'none';
   document.getElementById('tab-giris').className='auth-tab'+(tab==='giris'?' active':'');
@@ -1609,7 +1627,18 @@ async function girisYap(){
 }
 
 let kayitIslemSuruyor=false;
-async function kayitOl(){
+let signupStage=null;
+function resetSignup(){
+ if(!signupStage)return;
+ const form=document.getElementById('auth-form-kayit');
+ form.classList.remove('checking');
+ form.querySelector('.btn-auth').innerHTML=signupStage.button;
+ document.getElementById('signup-check').hidden=true;
+ document.getElementById('signup-pin').value='';
+ document.getElementById('mail-prompt').textContent='';
+ signupStage=null;showAuthError('');
+}
+async function kayitOl(resend=false){
   if(kayitIslemSuruyor)return;
   const ad=document.getElementById('kayit-ad').value.trim();
   const email=document.getElementById('kayit-email').value.trim();
@@ -1626,14 +1655,31 @@ async function kayitOl(){
   kayitForm.setAttribute('aria-busy','true');
   trackTrialStep('submit');
   try{
-    const r=await fetch(PROXY+'/api/kayit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ad,email,sifre,termsVersion:'2026-12-28'})});
+    const verify=!!signupStage&&!resend;
+    const payload={ad,email,sifre,termsVersion:'2026-12-28'};
+    if(verify){
+      payload.code=document.getElementById('signup-pin').value.trim();
+      if(!/^\d{6}$/.test(payload.code)){showAuthError('E-postana gelen 6 haneli kodu gir.');return}
+      payload.challenge=signupStage.challenge;
+    }
+    kayitButon.textContent=verify?'Doğrulanıyor…':'Kod gönderiliyor…';
+    const r=await fetch(PROXY+(verify?'/api/kayit/dogrula':'/api/kayit'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const d=await r.json();
     if(r.status===428){location.assign('/bot-kontrol?next=signup');return}
     if(!r.ok){trackTrialStep('error','server_rejected');showAuthError(d.error||'Kayıt başarısız');return;}
-    trackSignup();enterMember(d.user);
+    if(d.verifyEmail&&d.challenge){
+      signupStage={challenge:d.challenge,button:signupStage?.button||kayitButonIcerik};
+      kayitForm.classList.add('checking');
+      document.getElementById('mail-prompt').textContent=email+' adresine kod gönderdik. Kod 10 dakika geçerli. Gelen kutunu ve spam klasörünü kontrol et.';
+      document.getElementById('signup-check').hidden=false;
+      const pin=document.getElementById('signup-pin');pin.value='';pin.focus();
+      return;
+    }
+    if(!d.user)throw Error();
+    resetSignup();trackSignup();enterMember(d.user);
   }catch(e){trackTrialStep('error','network');showAuthError('Sunucu yanıt vermiyor. Birkaç saniye bekleyip tekrar deneyin.');}
   finally{
-    kayitIslemSuruyor=false;kayitButon.disabled=false;kayitButon.innerHTML=kayitButonIcerik;
+    kayitIslemSuruyor=false;kayitButon.disabled=false;kayitButon.innerHTML=signupStage?'Doğrula ve devam et':kayitButonIcerik;
     kayitForm.setAttribute('aria-busy','false');
   }
 }

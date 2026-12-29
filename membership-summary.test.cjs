@@ -16,7 +16,7 @@ test('anonymous requests return to sign-in and member pages never expose the pre
    const response=await api.request(path);
    assert.equal(response.status,303);assert.equal(response.headers.Location,'/?panel=api');
  }
- const signup=await api.request('/api/kayit',{email:'member@example.invalid',sifre:'password-44',ad:'Test',termsVersion:'2026-12-28'});
+ const signup=await api.signup({email:'member@example.invalid',sifre:'password-44',ad:'Test',termsVersion:'2026-12-28'});
  const headers={cookie:signup.headers['Set-Cookie'].split(';')[0]};
  for(const path of ['/uyelik','/odeme']){
   const response=await api.request(path,undefined,headers);
@@ -25,7 +25,7 @@ test('anonymous requests return to sign-in and member pages never expose the pre
  }
 });
 test('active premium accounts see account settings, cannot start a second checkout and expired ones return to payment',async()=>{
- const api=await app(),registration=await api.request('/api/kayit',{email:'premium@example.invalid',sifre:'password-44',ad:'Test',termsVersion:'2026-12-28'});
+ const api=await app(),registration=await api.signup({email:'premium@example.invalid',sifre:'password-44',ad:'Test',termsVersion:'2026-12-28'});
  const headers={cookie:registration.headers['Set-Cookie'].split(';')[0]};
  const user=api.db.stores.users[0];Object.assign(user,{premium:true,uyelikBitis:until});
  const summary=await api.request('/uyelik',undefined,headers);assert.equal(summary.status,200);assert.match(summary.body,/id="resume"/);

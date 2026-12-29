@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,follow">
+<title>Örnek mağaza • KomisyonHesap</title>
+<link rel="icon" href="/assets/panel-icon-v1.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#142942;font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;font-variant-numeric:tabular-nums}
+:focus-visible{outline:3px solid #168bda;outline-offset:3px}button,input{font:inherit;color:inherit}button,a{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button{border:0;background:none}a{text-decoration:none;color:inherit}header{background:#10213e;color:white}
+.bar,main{width:min(1140px,calc(100% - 40px));margin:auto}
+.bar,.logo,.top,.row,.line,.group,.end,nav,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bar,.top,.row,.line,.end{justify-content:space-between}.bar{min-height:72px;padding:13px 0}.logo{font-weight:760;letter-spacing:-.8px;font-size:21px;gap:7px}.logo b{color:#ff913f}.logo img{width:33px}
+.home,.reset,.back{font-weight:600;font-size:14px;padding:10px 0}.home{color:#edf4ff}.reset,.back{color:#08695f;text-decoration:underline;text-underline-offset:3px}
+main{padding:34px 0 46px}h1,h2,p,h3{margin:0}h1{letter-spacing:-1px;font-size:clamp(25px,4vw,31px)}h2{letter-spacing:-.4px;font-size:19px}h3{font-size:16px}
+p,small,.hint{color:#53677d;font-size:14px}.kicker{display:flex;align-items:center;gap:7px;font-size:12px;color:#06685f;font-weight:750;letter-spacing:1.1px}.kicker:before{content:'';width:8px;height:8px;border-radius:50%;background:#06977f}
+.stats,.workspace{display:grid;gap:16px}.stats{grid-template-columns:repeat(3,minmax(0,1fr));margin:23px 0}
+section,article,aside,.end{border:1px solid #dce4ed;background:white;border-radius:17px;min-width:0;box-shadow:0 3px 9px #18345603}
+article{padding:18px 21px;font-size:14px;color:#4d6176;display:grid;gap:4px}
+article b{font-size:clamp(20px,3.4vw,30px);color:#112b48;letter-spacing:-.8px;overflow-wrap:anywhere}article:last-child{background:linear-gradient(113deg,#103049,#06695f);border:none;color:#d5f4f0}article:last-child b{color:white}
+.workspace{grid-template-columns:minmax(0,1.35fr) minmax(325px,1fr);align-items:start}
+section{overflow:hidden}nav{padding:13px;background:#fff;gap:4px;border-bottom:1px solid #e3eaf0}
+nav button{padding:10px 14px;font-size:14px;font-weight:650;border-radius:9px;min-height:43px}
+nav button[aria-pressed="true"]{color:#fff;background:#142d49}
+.row{padding:16px 19px;border-bottom:1px solid #e6ebef;width:100%;text-align:left;min-height:78px;gap:7px}
+.row:last-child{border-bottom:0}.row:hover{background:#f5f9fb}.row[aria-pressed=true]{box-shadow:inset 4px 0 0 #098574;background:#effaf7}
+.row strong,.row small,.row span{display:block}.row strong{font-size:14px}.row small{font-size:12px;margin-top:3px}.row .group{display:flex;flex:1;min-width:140px;flex-wrap:nowrap}.row .badge{width:40px;height:40px;flex:0 0 40px;border-radius:11px;line-height:40px;text-align:center;background:#e8eef9;color:#345898;font-size:13px;font-weight:750}
+.amount{text-align:right;font-weight:720;font-size:15px;overflow-wrap:anywhere}.plus{color:#087468}.minus{color:#b53037}
+aside{padding:22px;scroll-margin:14px}aside h2{margin:5px 0 16px}.entry{background:#f3f7fb;border-radius:12px;padding:13px 14px;margin-bottom:15px}.entry label{font-size:13px;font-weight:650;display:block}
+input{width:100%;border-radius:9px;background:white;border:1px solid #afbecf;margin:6px 0;padding:9px;font-size:17px;font-weight:650;min-width:0}
+.hint,.entry small{font-size:12px}.line{padding:6px 0;font-size:14px;color:#405570;gap:6px}.line b{color:#1c344c;font-weight:600;overflow-wrap:anywhere}.net{border-top:1px solid #dce5ed;margin:10px 0 5px;padding:15px 0;font-weight:700}.net b{font-size:21px;color:inherit}
+.end{margin-top:20px;padding:20px 24px}.end a{padding:12px 17px;border-radius:10px;background:#0a6a60;color:white;font-weight:650;font-size:14px}.back{display:none}.hint{margin:14px 0 0;line-height:1.6}
+@media(max-width:810px){.workspace{grid-template-columns:minmax(0,1fr)}.back{display:inline-block}.stats{gap:10px}.bar,main{width:calc(100% - 28px)}main{padding:22px 0}.end{padding:18px}.top{gap:3px}}
+@media(max-width:580px){.stats{grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0 16px}.stats article:last-child{grid-column:1/-1}article{padding:14px;font-size:12px}article b{font-size:19px}.row{padding:15px 12px}.row .badge{display:none}.row .group{min-width:115px}nav{padding:8px;gap:1px}nav button{flex:1;padding:9px 4px;font-size:13px}aside{padding:17px}.logo{font-size:17px}.logo img{width:27px}.home{font-size:12px}.end a{text-align:center;width:100%}.bar{gap:4px;min-height:60px}.amount{font-size:14px}.row strong{font-size:13px}}
+</style></head>
+<body>
+<header><div class="bar"><a class="logo" href="/"><img src="/assets/panel-icon-v1.svg" alt=""><span>komisyon<b>hesap</b></span></a><a class="home" href="/">← Ana sayfa</a></div></header>
+<main>
+<div class="top"><div><div class="kicker">DEMO PANELİ</div><h1>Örnek mağaza</h1><p>Bir ürün seç ve alış fiyatını değiştir. Kârına etkisini hemen gör.</p></div><button class="reset" id="reset">Örneği sıfırla</button></div>
+<div class="stats"><article>Teslim edilen satış<b id="sales"></b></article><article>Ürün başına sonuç<b id="counts"></b></article><article>İade sonrası net sonuç<b id="total"></b></article></div>
+<div class="workspace">
+<section id="records" aria-label="Örnek kayıtlar">
+<nav aria-label="Demo bölümleri"><button data-view="products" aria-pressed="true">Ürünler</button><button data-view="orders" aria-pressed="false">Siparişler</button><button data-view="returns" aria-pressed="false">İadeler</button></nav>
+<div id="list"></div>
+</section>
+<aside id="detail" tabindex="-1" aria-labelledby="name">
+<div id="kind" class="kicker"></div><h2 id="name"></h2>
+<div id="entry" class="entry"><label for="cost">Birim alış fiyatı · KDV dâhil (₺)</label>
+<input id="cost" inputmode="decimal" maxlength="10" autocomplete="off" aria-describedby="input-note"><small id="input-note">Değişiklikler yalnızca bu örnekte görünür.</small></div>
+<div id="breakdown" aria-live="polite" aria-atomic="true"></div>
+<button type="button" class="back" id="back">↑ Listeye dön</button>
+</aside></div>
+<p class="hint">Bu demoda tüm siparişler ve tutarlar temsilidir. Teslim edilen siparişlerde örnek olarak %20 KDV, %1 stopaj ve 13,19 TL hizmet bedeli kullanılır. İade örneğinde ürün ve diğer kesintiler geri alınır, yalnızca iade kargosu gider kalır. Mağaza bağlantısı gerekmez. Girdiğin tutarlar kaydedilmez.</p>
+<div class="end"><div><h3>Kendi mağazanın sonuçlarını gör</h3><p>Yıllık Premium üyelik 1.500 TL. KDV dâhil, otomatik yenileme yok.</p></div><a href="/?kayit=1&amp;from=demo">Hesap oluştur →</a></div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const products=[
+ ['10’lu Beyaz Yapışkanlı',160.02,59.99,15,35,'10'],
+ ['Otomatik Metal Saklama',549.90,297.99,20,65,'OM'],
+ ['Yeni Nesil USB-C Araç',499.90,269.75,18,60,'UC'],
+ ['Hesap Makineli El Yazı',799.90,486.60,16,70,'HM'],
+ ['Mini masa lambası',249.90,162,20,54,'ML']
+];
+const refunds=[{item:1,fee:42.5}];
+const money=n=>n.toLocaleString('tr-TR',{style:'currency',currency:'TRY'});
+const round=n=>Math.round((n+Number.EPSILON)*100)/100;
+const signed=n=>(n>0?'+':'')+money(n),color=n=>n<0?'minus':'plus';
+let costs=products.map(r=>r[2]),mode='products',selected=0;
+function result(i){
+ const [,price,,rate,cargo]=products[i],cost=costs[i],commission=price*rate/100,service=13.19,stopaj=price/120;
+ const base=price-cost-commission-cargo-service,vat=Math.max(0,base/6);
+ return {profit:round(base-stopaj-vat),lines:[['Satış fiyatı',price],['Alış maliyeti',-cost],['Komisyon (%'+rate+')',-commission],['Kargo',-cargo],['Hizmet bedeli',-service],['Stopaj',-stopaj],['KDV farkı',-vat]]};
+}
+function summary(){
+ const values=products.map((_,i)=>result(i).profit);
+ $('sales').textContent=money(products.reduce((a,p)=>a+p[1],0));
+ $('total').textContent=money(round(values.reduce((a,p)=>a+p,0)-refunds.reduce((a,f)=>a+f.fee,0)));
+ const equal=values.filter(x=>x===0).length;
+ $('counts').textContent=values.filter(x=>x>0).length+' kâr · '+values.filter(x=>x<0).length+' zarar'+(equal?' · '+equal+' başa baş':'');
+}
+function rows(){
+ const isReturn=mode==='returns',isOrder=mode==='orders';
+ const html=(isReturn?refunds:products).map((item,i)=>{
+  const idx=isReturn?item.item:i,p=products[idx],n=isReturn?-item.fee:result(i).profit;
+  const label=isOrder?'#10'+(21+i)+' · Teslim edildi':isReturn?'#1026 · İade edildi':p[0];
+  const caption=isOrder||isReturn?p[0]:'Satış '+money(p[1]);
+  return '<button class="row" data-item="'+i+'" aria-pressed="'+(i===selected)+'"><span class="group"><span class="badge">'+p[5]+'</span><span><strong>'+label+'</strong><small>'+caption+'</small></span></span><span class="amount '+color(n)+'">'+signed(n)+'<small>'+(isReturn?'Kargo gideri':n<0?'Zarar':n>0?'Kâr':'Başa baş')+' ↗</small></span></button>';
+ }).join('');
+ $('list').innerHTML=html;
+ for(const button of document.querySelectorAll('[data-view]'))button.setAttribute('aria-pressed',String(button.dataset.view===mode));
+}
+function details(sync){
+ const ret=mode==='returns',refund=refunds[0],p=products[ret?refund.item:selected];
+ const {profit,lines}=ret?{profit:-refund.fee,lines:[['Ürün satışı',p[1]],['Müşteriye iade',-p[1]],['İade kargosu',-refund.fee]]}:result(selected);
+ $('kind').textContent=ret?'İADE AYRINTISI':mode==='orders'?'SİPARİŞ #10'+(21+selected):'BİRİM KÂR HESABI';
+ $('name').textContent=p[0];$('entry').hidden=ret;
+ if(sync){$('cost').value=costs[selected].toFixed(2).replace('.',',');$('cost').removeAttribute('aria-invalid');$('input-note').textContent='Değişiklikler yalnızca bu örnekte görünür.'}
+ $('breakdown').innerHTML=lines.map(([name,value])=>'<div class="line"><span>'+name+'</span><b>'+money(value)+'</b></div>').join('')+
+ '<div class="line net '+color(profit)+'"><span>'+(ret?'İade etkisi':profit<0?'Net zarar':profit>0?'Net kâr':'Başa baş')+'</span><b>'+signed(profit)+'</b></div>';
+}
+function update(sync=true){summary();rows();details(sync)}
+function showItem(i){
+ selected=i;update();$('detail').focus({preventScroll:true});
+ if(window.matchMedia('(max-width:810px)').matches)$('detail').scrollIntoView({block:'start'});
+}
+$('list').onclick=e=>{const row=e.target.closest('[data-item]');if(row)showItem(Number(row.dataset.item))};
+document.querySelector('nav').onclick=e=>{
+ const b=e.target.closest('[data-view]');if(!b)return;
+ mode=b.dataset.view;selected=0;update();
+};
+$('cost').oninput=()=>{
+ const s=$('cost').value.trim().replace(',','.');
+ if(!/^\d{1,7}(?:\.\d{0,2})?$/.test(s)){
+  $('cost').setAttribute('aria-invalid','true');$('input-note').textContent='0 veya daha büyük bir tutar gir. Son geçerli tutar gösteriliyor.';return;
+ }
+ $('cost').removeAttribute('aria-invalid');$('input-note').textContent='Değişiklikler yalnızca bu örnekte görünür.';costs[selected]=Number(s);update(false);
+};
+$('reset').onclick=()=>{costs=products.map(p=>p[2]);selected=0;mode='products';update()};
+$('back').onclick=()=>{const active=$('records').querySelector('nav [aria-pressed=true]');active.focus();$('records').scrollIntoView({block:'start'})};
+const item=new URLSearchParams(location.search).get('urun');
+if(item&&/^[1-5]$/.test(item))showItem(Number(item)-1);else update();
+</script></body></html>

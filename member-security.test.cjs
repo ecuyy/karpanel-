@@ -5,7 +5,7 @@ const { app, memory, checkoutBuyer } = require('./test-server.cjs');
 const security = require('./member-security');
 const account = (email = 'owner@example.invalid') => ({ ad: 'Test Account', email, sifre: 'test-password-123', termsVersion: '2026-12-28' });
 const cookieOf = response => ({ cookie: response.headers['Set-Cookie'].split(';')[0], host: 'komisyonhesap.com' });
-async function signup(a, email) { return a.request('/api/kayit', account(email)); }
+async function signup(a, email) { return a.signup(account(email)); }
 const parse = r => JSON.parse(r.body);
 
 test('passwords have unique salted scrypt hashes; migration preserves paid membership and products', async () => {
@@ -24,7 +24,7 @@ test('passwords have unique salted scrypt hashes; migration preserves paid membe
 });
 test('registration requires document acceptance and returns only a secure, server-verified session', async () => {
   const a = await app();
-  assert.equal((await a.request('/api/kayit', { ...account(), termsVersion: undefined })).status, 400);
+  assert.equal((await a.signup({ ...account(), termsVersion: undefined })).status, 400);
   const r = await signup(a); assert.equal(r.status, 200);
   assert.match(r.headers['Set-Cookie'], /HttpOnly; Secure; SameSite=Lax/);
   assert(!r.body.includes('passwordHash')); assert(!r.body.includes('test-password-123'));

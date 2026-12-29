@@ -1,0 +1,93 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm');
+const {app,checkoutBuyer}=require('./test-server.cjs');
+const customer={ad:'Müşteri Deneme',email:'seller@example.invalid',sifre:'only-for-tests',termsVersion:'2026-12-28'};
+const session=r=>({cookie:r.headers['Set-Cookie'].split(';')[0],origin:'https://komisyonhesap.com',host:'komisyonhesap.com'});
+const acceptance={version:customer.termsVersion};
+async function begin(a){
+ const r=await a.request('/api/kayit',customer);
+ assert.equal(r.status,202);assert(!r.headers['Set-Cookie']);assert.equal(a.db.stores.users.length,0);
+ const {challenge}=JSON.parse(r.body);
+ const {code}=a.mailbox.at(-1);assert.match(code,/^\d{6}$/);assert.match(challenge,/^[0-9a-f]{48}$/);
+ assert(!('code' in JSON.parse(r.body)));assert(!('code' in a.db.stores.emailChallenges[0]));
+ assert(!JSON.stringify(a.db.stores).includes(customer.sifre));
+ return {challenge,code};
+}
+test('registration waits for email, uses the latest single-use code, then routes to payment',async()=>{
+ const a=await app(),otp=await begin(a);
+ assert.equal((await a.request('/api/kayit',customer)).status,429);
+ assert.equal((await a.request('/api/kayit/dogrula',{...customer,...otp,code:'000000'})).status,422);
+ const r=await a.request('/api/kayit/dogrula',{...customer,...otp});assert.equal(r.status,200);
+ assert.equal(JSON.parse(r.body).user.emailVerified,true);assert.equal(a.db.stores.emailChallenges.length,0);
+ assert.equal((await a.request('/panel',undefined,session(r))).headers.Location,'/odeme');
+ assert.equal(a.db.stores.users.length,1);
+});
+test('missing, expired and exhausted codes cannot activate membership',async()=>{
+ for(const mode of ['missing','expired','exhausted']){
+  const a=await app(),otp=await begin(a);
+  if(mode==='missing')delete otp.code;
+  if(mode==='expired')a.db.stores.emailChallenges[0].expiresAt=new Date(0);
+  if(mode==='exhausted')for(let i=0;i<5;i++)await a.request('/api/kayit/dogrula',{...customer,...otp,code:'000000'});
+  assert.equal((await a.request('/api/kayit/dogrula',{...customer,...otp})).status,422);
+  assert.equal(a.db.stores.users.length,0);
+ }
+});
+test('email provider errors leave no pending account or session',async()=>{
+ const a=await app();a.setMailDown(true);
+ const r=await a.request('/api/kayit',customer);
+ assert.equal(r.status,503);assert.equal(a.db.stores.emailChallenges.length,0);
+ assert(!r.headers['Set-Cookie']);assert.equal(a.db.stores.users.length,0);
+});
+test('an existing unpaid member verifies once, accepts terms and sees the checkout',async()=>{
+ const a=await app(),h=session(await a.signup(customer));delete a.db.stores.users[0].emailVerifiedAt;
+ assert.equal((await a.request('/api/member/odeme-onay',acceptance,h)).status,403);
+ assert.equal((await a.request('/odeme?devam=1',undefined,h)).headers.Location,'/odeme');
+ assert.equal((await a.request('/api/odeme-token',checkoutBuyer,h)).status,403);
+ const codePrompt=await a.request('/api/member/eposta',{},h);assert.equal(codePrompt.status,202);
+ const done=await a.request('/api/member/eposta',{finish:true,challenge:JSON.parse(codePrompt.body).challenge,code:a.mailbox.at(-1).code},h);
+ assert.equal(done.status,200);assert.equal(JSON.parse(done.body).verified,true);
+ assert.equal((await a.request('/api/member/odeme-onay',acceptance,h)).status,200);
+ assert.equal((await a.request('/api/odeme-token',checkoutBuyer,h)).status,200);
+});
+test('corporate invoice uses company title while payment uses the individual buyer, no checkout identity stored',async()=>{
+ const a=await app(),h=session(await a.signup(customer));
+ await a.request('/api/member/odeme-onay',acceptance,h);
+ const company={...checkoutBuyer,invoiceType:'company',companyName:'Örnek Şirket',companyTax:'0123456789',taxOffice:'Örnek'};
+ assert.equal((await a.request('/api/odeme-token',{...company,companyTax:''},h)).status,422);
+ assert.equal((await a.request('/api/odeme-token',company,h)).status,200);
+ assert.equal(a.getInitialization().billingAddress.contactName,company.companyName);
+ assert.equal(a.getInitialization().buyer.identityNumber,checkoutBuyer.faturaTc);
+ assert.equal(a.db.stores.users[0].fatura.vkn,company.companyTax);
+ assert(!JSON.stringify(a.db.stores).includes(checkoutBuyer.faturaTc));
+});
+test('mobile and desktop requests support both modern and fallback timeout APIs',async()=>{
+ const snippets={checkout:fs.readFileSync(__dirname+'/checkout-page.html','utf8').split('<script>')[1].split('</script>')[0],security:fs.readFileSync(__dirname+'/security-center.js','utf8')};
+ for(const name of ['checkout','security'])for(const flag of [true,false]){
+  const calls=[],nodes={},route=[];
+  function element(){return {textContent:'',value:'',disabled:false,append(){},replaceChildren(){},querySelectorAll:()=>[],toggleAttribute(){},addEventListener(ev,fn){this[ev]=fn},elements:{invoiceType:{value:'personal'},namedItem:()=>({})}}}
+  const id=k=>nodes[k]??=element();
+  const ctx={setTimeout:(fn,ms)=>setTimeout(fn,ms).unref(),AbortSignal:flag?AbortSignal:{},AbortController,URLSearchParams,FormData:class{*[Symbol.iterator](){}},document:{getElementById:id,documentElement:{dataset:{area:'member',view:'v'}},createElement:element},location:{search:'',assign:s=>route.push(s)},window:{addEventListener(){}},fetch:async u=>{calls.push(u);return {ok:true,status:200,json:async()=>({user:{panelAccess:false},paymentPageUrl:'/simulated-checkout',ready:true,enabled:false,sessions:[],events:[],view:'v'})}}};
+  vm.runInNewContext(snippets[name],ctx);await new Promise(setImmediate);
+  if(name==='checkout')await id('buyer').submit({preventDefault(){}});
+  assert.equal(calls.filter(t=>name==='checkout'?t.endsWith('/odeme-token'):t.endsWith('/guvenlik')).length,1);
+  assert.equal(id(name==='checkout'?'problem':'notice').textContent,'');
+  assert(route.length===1||id('grid').hidden===false);
+ }
+});
+test('demo links open individual items and edits, returns and reset stay inside the browser',async()=>{
+ const a=await app(),out=await a.request('/demo?urun=2');assert.equal(out.status,200);
+ const home=fs.readFileSync(__dirname+'/karpanel.html','utf8');
+ for(let i=1;i<=4;i++)assert(home.includes('href="/demo?urun='+i+'"'));
+ const contents=String(out.body);assert.match(contents,/<script nonce=/);assert(!/fetch\(|localStorage|sessionStorage/.test(contents));
+ const nodes={};function element(){return {setAttribute(){},removeAttribute(){},focus(){},scrollIntoView(){}}}
+ const id=k=>nodes[k]??=element();
+ const ctx={window:{matchMedia:()=>({matches:true})},location:{search:'?urun=2'},URLSearchParams,document:{querySelector:()=>id('nav'),querySelectorAll:()=>[],getElementById:id}};
+ vm.runInNewContext(contents.match(/<script nonce="[^"]+">([\s\S]*?)<\/script>/)[1],ctx);
+ assert.match(id('name').textContent,/Metal/);assert.match(id('breakdown').innerHTML,/48,53/);
+ const total=id('total').textContent;id('cost').value='820,00';id('cost').oninput();
+ assert.match(id('breakdown').innerHTML,/Net zarar/);assert.notEqual(id('total').textContent,total);
+ for(const view of ['orders','returns'])id('nav').onclick({target:{closest:()=>({dataset:{view}})}});
+ assert.match(id('breakdown').innerHTML,/İade etkisi/);
+ id('reset').onclick();assert.equal(id('total').textContent,total);
+});

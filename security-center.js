@@ -1,5 +1,12 @@
 (()=>{
  'use strict';
+ function requestDeadline(ms){
+  if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')return AbortSignal.timeout(ms);
+  if(typeof AbortController==='undefined')return undefined;
+  const controller=new AbortController();
+  setTimeout(()=>controller.abort(),ms);
+  return controller.signal;
+ }
  const $=id=>document.getElementById(id);
  const root=document.documentElement.dataset,admin=root.area==='admin',url=admin?'/api/admin/guvenlik':'/api/member/guvenlik';
  const modal=$('confirm'),form=$('action'),q=new URLSearchParams(location.search);
@@ -38,7 +45,7 @@
   row.toggleAttribute('data-warning',!!warn);$(parent).append(row);
  }
  async function get(body){
-  const r=await fetch(url,{method:body?'POST':'GET',cache:'no-store',headers:{'X-KH-View':root.view,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(14000)});
+  const r=await fetch(url,{method:body?'POST':'GET',cache:'no-store',headers:{'X-KH-View':root.view,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,signal:requestDeadline(14000)});
   if(r.status===401||r.status===409&&r.headers.get('X-KH-Session')==='changed'){
    scrub();location.replace(admin?'/admin':'/?panel=api');throw Error('Oturum sona erdi.');
   }

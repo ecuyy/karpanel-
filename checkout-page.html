@@ -35,6 +35,13 @@ form button:hover{background:#05584e}button:disabled{opacity:.65;cursor:wait}
 output{color:#aa3229;font-size:14px}
 #iyzipay-checkout-form:not(:empty){padding:14px}
 @media(max-width:540px){nav{padding:6px 16px}nav span{display:none}form{grid-template-columns:1fr;padding:18px;gap:13px}.plan{padding:18px}.plan strong{font-size:19px}}
+.billChoice{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0;padding:0;min-width:0;border:none}
+.billChoice legend{padding:0 0 6px;font-size:14px;font-weight:700}
+.billChoice label{display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid #cbd6e0;border-radius:10px;min-height:45px;cursor:pointer}
+.billChoice label:has(:checked){background:#e8f8f4;border-color:#087064;color:#05564d}
+.billChoice input{width:16px;height:16px;margin:0;accent-color:#086b61}
+#company{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:14px;min-width:0}
+form small{font-size:13px;color:#56697e}
 </style>
 </head>
 <body>
@@ -50,9 +57,20 @@ output{color:#aa3229;font-size:14px}
   <p id="loading" class="notice" role="status">Bilgileriniz yükleniyor…</p>
   <p class="notice" id="retry" role="alert" hidden>Bilgiler alınamadı. <a href="/odeme?devam=1">Tekrar dene</a></p>
   <form id="buyer" method="post" hidden>
+   <fieldset class="full billChoice"><legend>Fatura türü</legend>
+    <label><input type="radio" name="invoiceType" value="personal" checked>Bireysel</label>
+    <label><input type="radio" name="invoiceType" value="company">Kurumsal</label>
+   </fieldset>
+   <div id="company" class="full" hidden>
+    <label class="full">Fatura unvanı<input disabled name="companyName" maxlength="180" autocomplete="organization"></label>
+    <label>Vergi numarası<input disabled name="companyTax" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" placeholder="10 haneli VKN"></label>
+    <label>Vergi dairesi<input disabled name="taxOffice" maxlength="120"></label>
+    <small class="full">Şirket bilgilerin fatura için hesabına kaydedilir. Aşağıya ödemeyi yapan kişinin bilgilerini gir.</small>
+   </div>
    <label class="full">Alıcının adı ve soyadı<input name="ad" required maxlength="100" autocomplete="name"></label>
    <label>Cep telefonu<input name="faturaTel" type="tel" required maxlength="24" autocomplete="tel" placeholder="05XX XXX XX XX"></label>
    <label>T.C. kimlik numarası<input name="faturaTc" required inputmode="numeric" pattern="[1-9][0-9]{10}" minlength="11" maxlength="11" autocomplete="off" title="11 haneli kimlik numaranızı girin"></label>
+   <small class="full">iyzico ödeme için alıcının kimlik numarasını ister. Bu formdaki T.C. kimlik numarası üyelik kaydına eklenmez.</small>
    <label class="full">İl<input name="faturaIl" required maxlength="90" autocomplete="billing address-level1"></label>
    <label class="full">Açık adres<textarea name="faturaAdres" rows="2" required minlength="5" maxlength="500" autocomplete="billing street-address" placeholder="Mahalle, sokak, bina numarası ve ilçe"></textarea></label>
    <p>Bu bilgiler ödeme için iyzico’ya iletilir. Kart bilgilerini iyzico ekranında gireceksin. <a href="/yasal/kvkk" target="_blank" rel="noopener">Aydınlatma metni</a></p>
@@ -65,13 +83,28 @@ output{color:#aa3229;font-size:14px}
 </main>
 <script>
 'use strict';
+ function requestDeadline(ms){
+  if(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function')return AbortSignal.timeout(ms);
+  if(typeof AbortController==='undefined')return undefined;
+  const controller=new AbortController();
+  setTimeout(()=>controller.abort(),ms);
+  return controller.signal;
+ }
 const el=id=>document.getElementById(id);
 const form=el('buyer'),pay=el('pay'),frame=el('iyzipay-checkout-form');
 let cleared=false;
+function billingMode(){
+ const company=form.elements.invoiceType.value==='company';
+ el('company').hidden=!company;
+ for(const row of el('company').querySelectorAll('input')){
+  row.required=company;row.disabled=!company;
+ }
+}
+form.addEventListener('change',billingMode);
 el('logout').onclick=()=>window.KHMember.logout();
 function clearBuyer(){
  form.hidden=true;
- for(const field of form.querySelectorAll('input,textarea'))field.value='';
+ form.reset();for(const field of form.querySelectorAll('input:not([type=radio]),textarea'))field.value='';billingMode();
  el('problem').textContent='';
 }
 window.addEventListener('kh-reset',()=>{cleared=true;clearBuyer();frame.replaceChildren()});
@@ -83,7 +116,9 @@ window.addEventListener('kh-reset',()=>{cleared=true;clearBuyer();frame.replaceC
   if(cleared)return;
   if(user.panelAccess){location.replace('/panel');return}
   const f=user.fatura||{};
-  const values={ad:user.ad,faturaTel:f.tel,faturaTc:f.tc,faturaIl:f.il,faturaAdres:f.adres?[f.adres,f.ilce].filter(Boolean).join(', '):''};
+  if(f.vkn)form.elements.invoiceType.value='company';
+  billingMode();
+  const values={ad:user.ad,companyName:f.vkn?f.ad:'',companyTax:f.vkn,taxOffice:f.vkn?f.vd:'',faturaTel:f.tel,faturaTc:f.tc,faturaIl:f.il,faturaAdres:f.adres?[f.adres,f.ilce].filter(Boolean).join(', '):''};
   for(const [key,val] of Object.entries(values))if(typeof val==='string')form.elements.namedItem(key).value=val;
   form.hidden=false;
  }catch{if(!cleared)el('retry').hidden=false}
@@ -94,10 +129,11 @@ form.addEventListener('submit',async e=>{
  if(cleared||pay.disabled)return;
  pay.disabled=true;pay.textContent='Ödeme hazırlanıyor…';el('problem').textContent='';
  try{
-  const r=await fetch('/api/odeme-token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form))),signal:AbortSignal.timeout(30000)});
+  const r=await fetch('/api/odeme-token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form))),signal:requestDeadline(30000)});
   const data=await r.json();
   if(cleared)return;
   if(r.status===409){location.replace('/panel');return}
+  if(r.status===403&&data.verifyEmail){location.replace('/odeme');return}
   if(r.status===401){window.KHMember.leave('/?panel=api');return}
   if(!r.ok){
    el('problem').textContent=data.error||'Ödeme hazırlanamadı. Lütfen tekrar dene.';
@@ -114,7 +150,7 @@ form.addEventListener('submit',async e=>{
    if(old.src)script.src=old.src;else script.textContent=old.textContent;
    old.replaceWith(script);
   }
- }catch{if(!cleared){form.hidden=false;el('problem').textContent='Ödeme ekranı açılamadı. Bağlantını kontrol edip tekrar dene.'}}
+ }catch(e){if(!cleared){form.hidden=false;el('problem').textContent=e.name==='AbortError'||e.name==='TimeoutError'?'Ödeme hizmeti geç yanıt verdi. Tekrar deneyin.':'Ödeme ekranı açılamadı. Bağlantını kontrol edip tekrar dene.'}}
  finally{pay.disabled=false;pay.textContent='iyzico ile ödemeye geç'}
 });
 </script>

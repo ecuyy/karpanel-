@@ -14,7 +14,7 @@ test('bot verification can be off without blocking signup or disclosing an integ
  const a=await app();
  const page=await a.request('/bot-kontrol?next=signup');
  assert.equal(page.headers.Location,'/?kayit=1');
- assert.equal((await a.request('/api/kayit',{ad:'Örnek',email:'signup@example.invalid',sifre:'test-only-777',termsVersion:'2026-12-28'})).status,200);
+ assert.equal((await a.signup({ad:'Örnek',email:'signup@example.invalid',sifre:'test-only-777',termsVersion:'2026-12-28'})).status,200);
 });
 test('a successful Cloudflare check is scoped, expires and never sends login or store details',async()=>{
  const {guard,req,res,called,db}=simulated({success:true,action:'signup',hostname:'komisyonhesap.com'});
@@ -142,7 +142,7 @@ test('the authenticated panel accepts only local scripts and authorized CSS boot
   if(target.endsWith('/memberBridge'))return new Response('{}',{headers:{'set-cookie':'kh_customer_session=test; Secure; HttpOnly'}});
   return new Response('<html><head><script>window.__FLOOT_CSS_ORDER__=["/_assets/example.css"];</script><script defer src="https://floot.com/t.js"></script></head><body></body></html>',{headers:{'Content-Type':'text/html'}});
  });
- const reg=await a.request('/api/kayit',{ad:'Kontrol',email:'browser@example.invalid',sifre:'test-only-777',termsVersion:'2026-12-28'});
+ const reg=await a.signup({ad:'Kontrol',email:'browser@example.invalid',sifre:'test-only-777',termsVersion:'2026-12-28'});
  Object.assign(a.db.stores.users[0],{premium:true,uyelikBitis:new Date(Date.now()+86400000)});
  const r=await a.request('/panel',undefined,{cookie:reg.headers['Set-Cookie'].split(';')[0]});
  assert.equal(r.status,200);assert.match(r.body,/confirm-operation.js/);assert(!r.body.includes('floot.com/t.js'));

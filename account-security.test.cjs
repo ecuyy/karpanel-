@@ -8,7 +8,7 @@ const origin={host:'komisyonhesap.com',origin:'https://komisyonhesap.com','conte
 const session=r=>({...origin,cookie:r.headers['Set-Cookie'].split(';')[0]});
 const read=r=>JSON.parse(r.body);
 const sec='/api/member/guvenlik';
-const signup=async a=>session(await a.request('/api/kayit',customer,origin));
+const signup=async a=>session(await a.signup(customer,origin));
 const view=async(a,h,path=sec)=>({...h,'x-kh-view':read(await a.request(path,undefined,h)).view});
 function translate(text){
  const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -83,7 +83,7 @@ test('session inventory and activity belong to the signed-in member, logout acro
  const a=await app();
  const first=await view(a,await signup(a));
  const second=session(await a.request('/api/giris',customer,{...origin,'user-agent':'iPhone Safari'}));
- const another=session(await a.request('/api/kayit',{...customer,email:'other@example.invalid'},origin));
+ const another=session(await a.signup({...customer,email:'other@example.invalid'},origin));
  const events=read(await a.request(sec,undefined,first));
  assert.equal(events.sessions.length,2);assert(events.events.some(x=>x.alert));
  assert(!JSON.stringify(events).includes(customer.email));assert(!JSON.stringify(events).includes(first.cookie));
