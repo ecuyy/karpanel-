@@ -36,8 +36,12 @@ function createPublicAssets(root) {
       const bytes = fs.readFileSync(path.join(root,'tour',file));
       assets.set('/assets/kh-tour-v1-'+layout+'.'+ext, resource(bytes,mime,'public, max-age=604800'));
     }
-    const clip = fs.readFileSync(path.join(root,'tour',layout+'-v2.mp4'));
-    assets.set('/assets/kh-tour-v2-'+layout+'.mp4', resource(clip,'video/mp4','public, max-age=604800'));
+    for (const version of ['v2', '4k']) {
+      const clip = fs.readFileSync(path.join(root,'tour',layout+'-'+version+'.mp4'));
+      assets.set('/assets/kh-tour-'+version+'-'+layout+'.mp4', resource(clip,'video/mp4','public, max-age=604800'));
+    }
+    const poster = fs.readFileSync(path.join(root,'tour',layout+'-4k.webp'));
+    assets.set('/assets/kh-tour-4k-'+layout+'.webp', resource(poster,'image/webp','public, max-age=604800'));
   }
   const preloadHeaders = [];
   // The member dashboard has its own assets and never runs inside this document.

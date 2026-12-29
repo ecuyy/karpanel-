@@ -756,7 +756,7 @@ body>nav{padding-inline:clamp(10px,3vw,45px)}
 @media (max-width: 719px), (min-height: 900px) and (max-aspect-ratio: 4/5){
  .tour{padding:14px 0 21px}
  .tour-screen{max-height:none;max-width:clamp(500px,calc((100svh - 132px)*.721),920px);aspect-ratio:900/1248;transition:none}
- .tour-art,.tour-art img,#tour-clip,.tour[data-chapter="3"] #tour-clip{max-width:100%;object-fit:contain;transition:none}
+ .tour-art,.tour-art img,#tour-clip,.tour[data-chapter="3"] #tour-clip{max-width:100%;object-fit:cover;transition:none}
  .tour:is([data-mode="static"],[data-mode="blocked"]) .tour-art{aspect-ratio:900/1248}
  .tour-join,.tour[data-chapter="3"] .tour-join{top:80.32%;font-size:clamp(18px,5cqw,25px);min-width:40.5%;min-height:max(46px,9.55%)}
  .tour-controls{gap:clamp(1px,1vw,6px);margin-top:6px;padding-inline:3px}
@@ -827,11 +827,12 @@ body:has(#hero) :is(#kh-cookie-reopen){position:static;display:block;margin:14px
   <p id="tour-description" class="tour-reader">Örnek satışta 1.000 TL’den 500 TL alış maliyeti, 150 TL komisyon, 70 TL kargo ve hizmet bedeli ile 80 TL vergi ve diğer kesintiler düşünce 200 TL net kâr kalıyor. Kâr marjı yüzde 20. Banka hesabına kaydedilen 12.500 TL gelirden 4.500 TL gider düşünce fark 8.000 TL oluyor. Tedarikçiye olan 20.000 TL cari borcun 5.000 TL ve 3.000 TL’lik iki ödemeyle yüzde 40’ı ödeniyor. 15 Ocak vadeli kalan borç 12.000 TL.</p>
   <div class="tour-screen">
     <picture class="tour-art">
-      <source media="(max-width: 719px), (min-height: 900px) and (max-aspect-ratio: 4/5)" srcset="/assets/kh-tour-v1-tall.webp">
-      <img src="/assets/kh-tour-v1-wide.webp" alt="" decoding="async" fetchpriority="high" width="1760" height="864">
+      <source media="(max-width: 719px), (min-height: 900px) and (max-aspect-ratio: 4/5)" srcset="/assets/kh-tour-4k-tall.webp">
+      <img src="/assets/kh-tour-4k-wide.webp" alt="" decoding="async" fetchpriority="high" width="3840" height="2160">
     </picture>
     <video id="tour-clip" muted playsinline autoplay loop preload="none" disablepictureinpicture aria-label="KomisyonHesap panel tanıtımı, sessiz video" aria-describedby="tour-description"
-      data-wide="/assets/kh-tour-v2-wide.mp4" data-tall="/assets/kh-tour-v2-tall.mp4"></video>
+      data-wide="/assets/kh-tour-4k-wide.mp4" data-tall="/assets/kh-tour-4k-tall.mp4"
+      data-wide-fallback="/assets/kh-tour-v2-wide.mp4" data-tall-fallback="/assets/kh-tour-v2-tall.mp4"></video>
     <button type="button" class="tour-join" id="tour-join" onclick="trackCta('hero_trial');openAuth('kayit')">
       Üye Ol <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 12h17M13 5l7 7-7 7"/></svg>
     </button>
@@ -1568,6 +1569,7 @@ else loadUser({active:false,unavailable:true});
  const chapters=Array.from(controls.querySelectorAll('[data-part]'));
  const small=matchMedia('(max-width: 719px), (min-height: 900px) and (max-aspect-ratio: 4/5)'),reduce=matchMedia('(prefers-reduced-motion: reduce)');
  const times=[0,5.32,10.83,16.73,22.5];
+ const useFallback=new Set();
  let restart=false,source='',revision=0,unavailable=false;
  function mode(value){
   if(root.dataset.mode!==value)root.dataset.mode=value;
@@ -1589,12 +1591,23 @@ else loadUser({active:false,unavailable:true});
   });
  }
  function fail(){
+  if(!source||unavailable||!clip.error)return;
+  // Older hardware may not support the larger H.264 frame size. Retry once at the same time.
+  const layout=small.matches?'tall':'wide';
+  if(source===clip.dataset[layout]){
+   useFallback.add(layout);
+   const position=clip.currentTime||0;
+   mode('ready');
+   play(position);
+   return;
+  }
   unavailable=true;restart=false;controls.hidden=true;clip.pause();mode('static');
  }
  function play(at){
   const ticket=++revision;
   restart=false;
-  const current=small.matches?clip.dataset.tall:clip.dataset.wide;
+  const layout=small.matches?'tall':'wide';
+  const current=clip.dataset[useFallback.has(layout)?layout+'Fallback':layout];
   if(source!==current){source=current;clip.muted=true;clip.src=current;}
   if(typeof at==='number')clip.currentTime=at;
   if(clip.currentTime<.26&&root.dataset.mode!=='playing')mode('ready');

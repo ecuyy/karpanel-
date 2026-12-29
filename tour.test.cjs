@@ -21,15 +21,24 @@ test('public home keeps first-visit registration accessible and the tour opens t
  assert.doesNotMatch(home,/khm-dashcard|khm-hero-cols/);
 });
 for(const type of ['wide','tall'])test('local '+type+' product film and seeking',()=>{
- const url='/assets/kh-tour-v2-'+type+'.mp4', r=get(url);
+ const url='/assets/kh-tour-4k-'+type+'.mp4', r=get(url);
  assert(get('/').body.toString().includes('data-'+type+'="'+url+'"'));
- assert.equal(get(url.replace('v2-','v1-'),{},'HEAD').status,200);
+ const fallback=url.replace('4k-','v2-');
+ assert(get('/').body.toString().includes('data-'+type+'-fallback="'+fallback+'"'));
+ assert.equal(get(url.replace('4k-','v1-'),{},'HEAD').status,200);
+ assert.equal(get(fallback,{},'HEAD').status,200);
+ assert(get(fallback).body.length<1024*1024);
  assert.equal(r.headers['Content-Type'],'video/mp4');
  assert.equal(r.headers['Accept-Ranges'],'bytes');
  assert.equal(get(url,{},'HEAD').body.length,0);
- assert(r.body.length<1024*1024);
+ // Check the encoded track dimensions, not the CSS size of the video element.
+ const tkhd=r.body.indexOf('tkhd');
+ assert(tkhd>4);
+ const end=tkhd-4+r.body.readUInt32BE(tkhd-4);
+ const sizePixels=[r.body.readUInt32BE(end-8)/65536,r.body.readUInt32BE(end-4)/65536];
+ assert.deepEqual(sizePixels,type==='wide'?[3840,2160]:[2160,3840]);
  assert(r.body.indexOf('moov')>0 && r.body.indexOf('moov')<r.body.indexOf('mdat'));
- assert.deepEqual(r.body,fs.readFileSync(__dirname+'/tour/'+type+'-v2.mp4'));
+ assert.deepEqual(r.body,fs.readFileSync(__dirname+'/tour/'+type+'-4k.mp4'));
  const size=r.body.length;
  for(const [range,from,to] of [['bytes=0-1',0,1],['bytes=321-',321,size-1],['bytes=-24',size-24,size-1],['bytes=21-9999999',21,size-1]]){
   const seg=get(url,{range});
@@ -41,5 +50,8 @@ for(const type of ['wide','tall'])test('local '+type+' product film and seeking'
  assert.equal(get(url,{range:'bytes='+size+'-'}).status,416);
  assert.equal(get(url,{'if-range':'"old"',range:'bytes=15-'}).status,200);
  assert.equal(get(url,{'if-none-match':r.headers.ETag}).status,304);
- assert.equal(get(url.replace('v2-','v1-').replace('.mp4','.webp')).headers['Content-Type'],'image/webp');
+ const poster=url.replace('.mp4','.webp');
+ assert(get('/').body.toString().includes(poster));
+ assert.equal(get(poster).headers['Content-Type'],'image/webp');
+ assert.deepEqual(get(poster).body,fs.readFileSync(__dirname+'/tour/'+type+'-4k.webp'));
 });
