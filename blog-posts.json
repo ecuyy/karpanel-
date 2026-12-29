@@ -540,5 +540,29 @@
     "yayinda": true,
     "tarih": "2026-12-28T06:00:00Z",
     "guncelleme": "2026-12-28T06:00:00Z"
+  },
+  {
+    "slug": "trendyol-api-siparisler-eksik-geliyor-paket-kontrolu",
+    "baslik": "Trendyol API Siparişleri Eksik Geliyor: Paket Kontrolü",
+    "ozet": "Trendyol API sipariş aktarımındaki eksikleri tarih ve durum filtreleri, sipariş-paket ayrımı ve sayfalama üzerinden örnekle kontrol edin.",
+    "icerik": "Trendyol Satıcı Panelinde 250 paket görünüyor, entegrasyonunuzda ise 200 kayıt mı var? Bu fark tek başına kayıp bir sipariş veya eksik ödeme olduğunu göstermez. Önce iki raporun aynı dönemi, aynı mağazayı ve aynı kayıt türünü kapsadığından emin olun. Ardından aktarımın tamamlanıp tamamlanmadığını inceleyin.\n\n## Sipariş, paket ve ürün adedi aynı değildir\n\nBir müşteri siparişi birden fazla gönderi paketine ayrılabilir. Her pakette de bir veya daha fazla ürün bulunabilir. Trendyol sipariş servisinde ana sipariş numarası orderNumber, paketin kendi kimliği ise id alanıyla ayırt edilir. Paketteki ürün satırları ve adetler ayrı bilgilerdir.\n\nÖrneğin 240 farklı müşteri siparişinin 10 tanesi iki ayrı pakete ayrılmışsa toplam 250 paket vardır. Ürün adedi 310 olabilir. Bu varsayımsal örnekte üç sayının da farklı olması normaldir. Paketleri ana sipariş numarasıyla tekilleştirirseniz ikinci paketin içeriğini kaybedebilirsiniz; sipariş adedini paket adediyle hesaplarsanız da müşteri siparişlerini fazla sayarsınız.\n\n## İlk sayfa bütün siparişleri göstermeyebilir\n\nTrendyol'un [sipariş paketi dokümanında](https://developers.trendyol.com/docs/sipari%C5%9F-paketlerini-%C3%A7ekme-getshipmentpackages) sayfa başına en fazla 200 paket ve geniş sorgular için 10.000 paketlik erişim penceresi açıklanır.\n\nÖrnek: Aynı filtreyle eşleşen 250 paketin ilk 200'ü aktarılmış, son 50 kayıt alınmamış olsun. Bu durumda paket aktarım kapsamı 200 / 250 × 100 = %80'dir. Eksik 50 paketin toplam satış bedeli varsayılamaz; kayıtların kendisi tamamlanmalıdır.\n\nGeniş dönem taramalarında tarih dilimlerini yönetmek ve kullanılan servisin sınırlarını kontrol etmek önemlidir. Trendyol büyük hacimli senkronizasyonlar için [getShipmentPackagesStream akış servisini](https://developers.trendyol.com/docs/sipari%C5%9F-paketlerini-ak%C4%B1%C5%9F-ile-%C3%A7ekme) de belgeliyor. Bu yöntemde devam işareti açık kaldığı sürece bir sonraki imleçle kayıtlar alınır. Filtreleri değiştirdiğinizde yeni bir akış gerekir. Kullanılan servisin güncel tarih kısıtlarını ve yetki koşullarını ilgili dokümandan kontrol edin.\n\n## Tarih ve sipariş durumlarını eşleştirin\n\nBir rapor sipariş oluşturulma zamanına, başka bir rapor son güncellenme zamanına göre düzenlenmiş olabilir. Geçen hafta oluşturulmuş ancak bugün iade durumuna geçmiş bir paket, güncelleme tarihine göre bugünkü sonuçlara girebilir. Bu nedenle tarih filtresinin neyi ifade ettiğini kontrol edin.\n\nAyrıca kargoya hazırlanan, kargolanan, teslim edilen, iptal ve iade edilen siparişler aynı finansal anlamı taşımaz. Teslim edilmiş paket sayısını tüm oluşturulan paketlerle kıyaslamayın. Gün sonuna yakın işlemlerde zaman dilimini ve raporun kesim saatini aynı tutun.\n\n## Eksik aktarımı nasıl araştırırsınız?\n\n- Panel ve entegrasyonda aynı mağaza, ülke, tarih aralığı ve sipariş durumunu seçin.\n- Sayıları önce eşdeğer ölçüyle karşılaştırın: benzersiz sipariş numaraları, paket kimlikleri veya ürün adedi.\n- Son başarılı senkronizasyon zamanını kontrol edin. İlk sayfada durulmuşsa veya bir sayfa hata verdiyse ilgili kayıt aralığını belirleyin.\n- Paket kimliği bazında eksik ve mükerrer satırları ayrı listeleyin. Aynı paketin güncellenmiş durumunu yeni bir paket gibi eklemeyin.\n- Sonuçları tamamlamadan satış, iade, komisyon ve kargo toplamlarını kesin kâr olarak raporlamayın.\n\nBir destek talebi açmanız gerekirse entegrasyon sağlayıcısına örnek paket kimliği, filtre aralığı, beklenen ve görünen kayıt adedi ile hatanın görüldüğü zamanı iletin. API anahtarınızı, müşteri adreslerini veya şifrenizi destek mesajında paylaşmayın.\n\n## Veriler tamamlanınca kârı ayrıca kontrol edin\n\nEksiksiz sipariş aktarımı kâr hesabının ilk adımıdır, tek başına yeterli değildir. Gerçekleşen komisyon ve kargo faturalarını, iadeleri, ürün alış maliyetlerini ve diğer giderleri de aynı kapsamla eşleştirin. Stopajı nakit kesintisi olarak ayrı izleyin; nihai vergi hesabını muhasebecinizle netleştirin.\n\nTek ürün için [ücretsiz Trendyol komisyon hesaplama aracını](/trendyol-komisyon-hesaplama) kullanabilir, [KomisyonHesap ana sayfasında](/) Premium API bağlantısı ve ürün bazlı analiz kapsamını inceleyebilirsiniz. Bu rehber genel aktarım kontrolünü açıklar; belirli bir entegrasyonun her siparişi eksiksiz aldığına ilişkin garanti değildir.\n\nİlgili okuma: [Eksik maliyet bulunan kâr raporunda ciro kapsamı](/blog/trendyol-kar-raporu-eksik-maliyet-ciro-kapsami) ve [sipariş paket bölmenin kargo maliyetine etkisi](/blog/trendyol-siparis-paket-bolme-kargo-maliyeti).",
+    "kapak": "",
+    "yayinda": true,
+    "tarih": "2026-12-29T06:42:23Z",
+    "guncelleme": "2026-12-29T06:42:23Z",
+    "faq": [
+      {
+        "soru": "Trendyol API sipariş sayısı neden panelden farklı?",
+        "cevap": "Farklı tarih veya durum filtreleri, paket ve sipariş sayılarının karıştırılması, tamamlanmayan sayfalama veya güncelleme gecikmesi fark yaratabilir. Kimlik bazında eşleştirme yapın."
+      },
+      {
+        "soru": "Paket kimliği ile sipariş numarası aynı mı?",
+        "cevap": "Hayır. Bir müşteri siparişine birden fazla paket bağlanabilir. Her paketin ayrı kimliği bulunur."
+      },
+      {
+        "soru": "Eksik sipariş aktarımı kârı etkiler mi?",
+        "cevap": "Evet. Satışlar, iadeler ve ilgili giderler eksik kalabilir. Önce aktarım kapsamını doğrulayın; ardından gerçek giderlerle kârı hesaplayın."
+      }
+    ]
   }
 ]
