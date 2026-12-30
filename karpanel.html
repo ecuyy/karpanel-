@@ -2,6 +2,17 @@
 <!-- build: v3.1 -->
 <html lang="tr" prefix="og: https://ogp.me/ns#">
 <head>
+<script>
+if(new URLSearchParams(location.search).get('odeme')==='basarili'){
+  document.documentElement.setAttribute('data-kh-payment','');
+  setTimeout(()=>document.documentElement.removeAttribute('data-kh-payment'),12000);
+}
+</script>
+<style>
+#kh-payment-return{display:none}
+html[data-kh-payment] #kh-payment-return{display:grid;position:fixed;inset:0;z-index:2147483647;place-content:center;justify-items:center;gap:12px;background:#f6f9fc;color:#122942;font:600 16px/1.5 system-ui,sans-serif;text-align:center;padding:24px}
+#kh-payment-return a{color:#08695d;text-decoration:underline}
+</style>
 <!-- Google tag: olayları hemen sıraya alır, ağ dosyasını ilk ekran çizildikten sonra yükler. -->
 <script src="/privacy.js"></script>
 <script defer src="/member-session.js"></script>
@@ -795,6 +806,10 @@ body:has(#hero) :is(#kh-cookie-reopen){position:static;display:block;margin:14px
 </style>
 </head>
 <body>
+<div id="kh-payment-return" role="status">
+  <span>Ödeme onayın kontrol ediliyor…</span>
+  <a href="/odeme">Devam et</a>
+</div>
 
 <!-- NAV -->
 <nav>
@@ -1246,7 +1261,8 @@ function notifyOtherTabs(key){window.KHMember?.broadcast(key);}
 function enterMember(user){
   if(!user)throw Error('Üyelik bilgisi alınamadı');
   notifyOtherTabs('kh-login');
-  location.replace(user.panelAccess===true?'/panel':'/odeme');
+  const afterPayment=new URLSearchParams(location.search).get('odeme')==='basarili';
+  location.replace(user.panelAccess===true?(afterPayment?'/panel?ekran=baglanti':'/panel'):'/odeme');
 }
 async function logout(){
   if(!window.KHMember){location.reload();return;}
@@ -1514,6 +1530,7 @@ async function loadUser(state){
   restoreGuestIntent=false;
   intentConsumed=true;
   if(!state.active){
+    document.documentElement.removeAttribute('data-kh-payment');
     showGuest();
     if(showRequestedForm&&(login||signup||result)){
       openAuth(signup?'kayit':'giris');
@@ -1526,9 +1543,10 @@ async function loadUser(state){
   currentUser={panelAccess:state.panelAccess===true};
   if(initial&&(login||signup||result)){
     const selected=currentUser;
-    if(result==='basarili'&&selected.panelAccess)await trackPurchaseConversion();
+    const approved=result==='basarili'&&selected.panelAccess===true;
+    if(approved)await Promise.race([trackPurchaseConversion(),new Promise(done=>setTimeout(done,1000))]);
     if(selected!==currentUser)return;
-    location.replace(selected.panelAccess?'/panel':result?'/odeme?durum=basarisiz':'/odeme');
+    location.replace(approved?'/panel?ekran=baglanti':selected.panelAccess?'/panel':result==='basarisiz'?'/odeme?durum=basarisiz':'/odeme');
     return;
   }
   closeAuth();

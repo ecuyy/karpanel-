@@ -112,9 +112,10 @@ window.addEventListener('kh-reset',()=>{cleared=true;clearBuyer();frame.replaceC
  try{
   const r=await fetch('/api/member/oturum',{cache:'no-store'});
   if(!r.ok)throw Error();
-  const {user}=await r.json();
+  const {user,review}=await r.json();
   if(cleared)return;
-  if(user.panelAccess){location.replace('/panel');return}
+  if(user.panelAccess){location.replace('/panel?ekran=baglanti');return}
+  if(review){location.replace('/odeme?durum=inceleme');return}
   const f=user.fatura||{};
   if(f.vkn)form.elements.invoiceType.value='company';
   billingMode();
@@ -132,7 +133,7 @@ form.addEventListener('submit',async e=>{
   const r=await fetch('/api/odeme-token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form))),signal:requestDeadline(30000)});
   const data=await r.json();
   if(cleared)return;
-  if(r.status===409){location.replace('/panel');return}
+  if(r.status===409){location.replace(data.review?'/odeme?durum=inceleme':'/odeme');return}
   if(r.status===403&&data.verifyEmail){location.replace('/odeme');return}
   if(r.status===401){window.KHMember.leave('/?panel=api');return}
   if(!r.ok){

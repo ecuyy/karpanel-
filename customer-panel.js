@@ -133,16 +133,15 @@ function createCustomerPanel({ getDb, members, protection, fetchImpl = globalThi
         return true;
       }
     }
-    // New members start on the native panel. Existing accounts keep their previous
-    // dashboard until they connect here. The explicit legacy link remains available.
+    // New paid accounts use the full customer dashboard. Keep existing native
+    // connections on their own dashboard without transferring any credentials.
     if (page && process.env.KH_SELLER_DATA_KEY && !new URL(req.url, ISSUER).searchParams.has('klasik')) {
-      const first = Date.parse(process.env.KH_SELLER_PANEL_FROM || '');
-      const created = new Date(member.kayitTarihi).getTime();
-      const activeNative = created >= first || await getDb().collection('khSellerLinks').findOne(
+      const activeNative = await getDb().collection('khSellerLinks').findOne(
         {_id:String(member._id)}, {projection:{_id:1}}
       );
       if (activeNative) {
-        res.writeHead(303,{Location:'/satici-paneli','Cache-Control':'private, no-store'});
+        const connect = new URL(req.url, ISSUER).searchParams.get('ekran') === 'baglanti';
+        res.writeHead(303,{Location:connect?'/satici-paneli#baglanti':'/satici-paneli','Cache-Control':'private, no-store'});
         res.end();return true;
       }
     }

@@ -115,7 +115,7 @@
       if(state.active!==true){leave('/');return}
       if(state.view!==expected){leave('/panel');return}
       if(area==='panel'&&!state.panelAccess){leave('/odeme');return}
-      if((area==='billing'||area==='checkout')&&state.panelAccess&&location.pathname==='/odeme'){leave('/panel');return}
+      if((area==='billing'||area==='checkout')&&state.panelAccess&&location.pathname==='/odeme'){leave('/panel?ekran=baglanti');return}
       securityNotice(state.notice);
       if(!document.hidden)unlock();
     }catch{

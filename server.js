@@ -209,6 +209,62 @@ const accessGuard=require('./access-guard').createAccessGuard({getDb:()=>db,repl
 const customerPanel = require('./customer-panel').createCustomerPanel({
   getDb: () => db, members, protection, fetchImpl: fetch, enabled: process.env.KH_API_PANEL_ENABLED !== 'false'
 });
+const checkoutAccess = require('./checkout-access').createCheckoutAccess({
+  getDb: () => db, iyzipay, onGrant: notifyPremium
+});
+function notifyPremium(user, receipt) {
+  const email = user.email, odemeTarihi = receipt.paidAt, uyelikBitis = receipt.expiresAt;
+  if (RESEND_API_KEY) {
+    const ad = blogEsc(user.ad || email);
+    const bitisTarihi = uyelikBitis.toLocaleDateString('tr-TR');
+    fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + RESEND_API_KEY },
+      body: JSON.stringify({
+        from: 'komisyonhesap <info@komisyonhesap.com>',
+        to: [email],
+        subject: '🎉 Premium üyeliğiniz aktif!',
+        html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:0;background:#fff">
+          <div style="background:linear-gradient(135deg,#1A1A2E,#16213E);padding:2.5rem 2rem;text-align:center;border-radius:16px 16px 0 0">
+            <div style="font-size:48px;margin-bottom:12px">🎉</div>
+            <div style="font-size:24px;font-weight:900;color:#fff;margin-bottom:6px">Artık Premium Üyesiniz!</div>
+            <div style="font-size:14px;color:rgba(255,255,255,.5)">komisyonhesap.com</div>
+          </div>
+          <div style="padding:2rem;border:1px solid #eee;border-top:none;border-radius:0 0 16px 16px">
+            <p style="font-size:15px;color:#374151;margin-bottom:1rem">Merhaba <strong>${blogEsc(ad)}</strong>,</p>
+            <p style="font-size:14px;color:#6B7280;line-height:1.7;margin-bottom:1.5rem">
+              Premium üyeliğiniz başarıyla aktive edildi. Artık Trendyol'daki tüm ürünlerinizin gerçek net karını görebilirsiniz.
+            </p>
+            <div style="background:#F8F9FA;border-radius:12px;padding:1.25rem;margin-bottom:1.5rem">
+              <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+                <span style="font-size:13px;color:#6B7280">Üyelik Türü</span>
+                <span style="font-size:13px;font-weight:700;color:#111">Premium Yıllık</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+                <span style="font-size:13px;color:#6B7280">Başlangıç</span>
+                <span style="font-size:13px;font-weight:700;color:#111">${odemeTarihi.toLocaleDateString('tr-TR')}</span>
+              </div>
+              <div style="display:flex;justify-content:space-between">
+                <span style="font-size:13px;color:#6B7280">Bitiş Tarihi</span>
+                <span style="font-size:13px;font-weight:700;color:#F27A1A">${bitisTarihi}</span>
+              </div>
+            </div>
+            <div style="margin-bottom:1.5rem">
+              <div style="font-size:13px;font-weight:700;color:#111;margin-bottom:10px">Neler yapabilirsiniz?</div>
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="color:#10B981;font-weight:700">✓</span><span style="font-size:13px;color:#6B7280">Trendyol mağazanı bağla, ürünlerin otomatik gelsin</span></div>
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="color:#10B981;font-weight:700">✓</span><span style="font-size:13px;color:#6B7280">Komisyon + KDV + Stopaj otomatik hesaplanır</span></div>
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="color:#10B981;font-weight:700">✓</span><span style="font-size:13px;color:#6B7280">Karlı ve zararlı ürünleri anında ayırt et</span></div>
+              <div style="display:flex;align-items:center;gap:8px"><span style="color:#10B981;font-weight:700">✓</span><span style="font-size:13px;color:#6B7280">Anlaşmalı kargo fiyatları dahil hesaplama</span></div>
+            </div>
+            <a href="https://komisyonhesap.com/panel?ekran=baglanti" style="display:block;text-align:center;padding:14px;background:#F27A1A;color:#fff;border-radius:10px;text-decoration:none;font-size:15px;font-weight:800">Trendyol API bilgilerini gir →</a>
+            <p style="font-size:12px;color:#9CA3AF;text-align:center;margin-top:1.5rem">Herhangi bir sorunuz için <a href="mailto:info@komisyonhesap.com" style="color:#F27A1A">info@komisyonhesap.com</a> adresine yazabilirsiniz.</p>
+          </div>
+        </div>`
+      })
+    }).catch(e => console.error('Premium mail hatası:', e.message));
+  }
+}
+
 const membershipPage = fs.readFileSync(path.join(__dirname, 'member-page.html'), 'utf8');
 const mailbox=require('./verify-email');
 async function verifyInbox(email,scope,body,finish,res){
@@ -230,6 +286,7 @@ const dbReady = MongoClient.connect(MONGO_URI).then(async client => {
   console.log('✅ MongoDB bağlandı!');
   await db.collection('memberSessions').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
   await protection.indexes();
+  await db.collection('pendingPayments').createIndex({memberId:1,review:1,processed:1});
   await db.collection('emailChallenges').createIndex({expiresAt:1},{expireAfterSeconds:0});
   const migrated = await migrateLegacyPasswords(db);
   passwordMigrationComplete = true;
@@ -567,7 +624,7 @@ const server = http.createServer(async (req, res) => {
     } catch {jsonResponse(res,503,{error:'Oturum kontrol edilemedi.'});}
     return;
   }
-  const memberPaths = ['/api/member/eposta', '/api/fatura/kaydet', '/api/odeme-token', '/api/sifre-degistir', '/uyelik', '/api/member/oturum', '/api/member/satin-alma-olcumu', '/api/member/veri-talebi', '/api/member/odeme-onay', '/odeme'];
+  const memberPaths = ['/api/member/eposta', '/api/fatura/kaydet', '/api/odeme-token', '/api/sifre-degistir', '/uyelik', '/api/member/oturum', '/api/member/satin-alma-olcumu', '/api/member/veri-talebi', '/api/member/odeme-onay', '/api/member/odeme-durum', '/odeme'];
   if (memberPaths.includes(parsed.pathname)) {
     res.setHeader('Cache-Control', 'no-store');
     if (req.method !== 'GET' && req.method !== 'HEAD' && !adminOriginGecerli(req)) { jsonResponse(res, 403, { error: 'İstek kaynağı doğrulanamadı' }); return; }
@@ -584,7 +641,7 @@ const server = http.createServer(async (req, res) => {
     if (parsed.pathname === '/uyelik' || parsed.pathname === '/odeme') {
       if (!['GET','HEAD'].includes(req.method)) { jsonResponse(res,405,{error:'Geçersiz işlem.'}); return; }
       if (parsed.pathname === '/odeme' && paidPanelAccess(req.member)) {
-        res.writeHead(303,{Location:'/panel'});res.end();return;
+        res.writeHead(303,{Location:'/panel?ekran=baglanti'});res.end();return;
       }
       if (parsed.pathname === '/uyelik' || parsed.query.devam !== '1') {
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','X-Frame-Options':'DENY'});
@@ -598,6 +655,11 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       if (paidPanelAccess(req.member)) {jsonResponse(res,409,{error:'Üyeliğiniz zaten aktif.'});return;}
+      if (await checkoutAccess.reviewFor(req.member)) {
+        if (parsed.pathname === '/odeme') { res.writeHead(303, { Location: '/odeme?durum=inceleme' }); res.end(); }
+        else jsonResponse(res,409,{review:true,error:'Ödemen inceleniyor. Yeniden ödeme yapma.'});
+        return;
+      }
       const c = req.member.checkoutConsent;
       if (!c || c.version !== legal.VERSION || !(new Date(c.acceptedAt).getTime() >= Date.now() - 30 * 60000 && new Date(c.acceptedAt).getTime() <= Date.now())) {
         if (parsed.pathname === '/odeme') { res.writeHead(302, { Location: '/odeme' }); res.end(); }
@@ -612,7 +674,20 @@ const server = http.createServer(async (req, res) => {
       body.email = req.member.email;
     }
   }
-  if (parsed.pathname === '/api/member/oturum' && req.method === 'GET') { jsonResponse(res, 200, { user: publicMember(req.member) }); return; }
+  if (parsed.pathname === '/api/member/oturum' && req.method === 'GET') {
+    const user = publicMember(req.member);
+    const review = !user.panelAccess && !!(await checkoutAccess.reviewFor(req.member));
+    jsonResponse(res, 200, { user, review }); return;
+  }
+  if (parsed.pathname === '/api/member/odeme-durum' && req.method === 'POST') {
+    try {
+      const status = await checkoutAccess.recheck(req.member);
+      jsonResponse(res,200,{status});
+    } catch {
+      jsonResponse(res,503,{error:'Ödeme durumu şu anda doğrulanamadı.'});
+    }
+    return;
+  }
   if (parsed.pathname === '/api/member/satin-alma-olcumu' && req.method === 'GET') {
     // Only the provider-verified, account-owned receipt can produce a purchase event.
     const receipt = req.member.iyzicoPaymentId && await db.collection('paymentReceipts').findOne({ _id: req.member.iyzicoPaymentId, email: req.member.email });
@@ -851,7 +926,7 @@ const server = http.createServer(async (req, res) => {
       price: '1500.00',
       paidPrice: '1500.00',
       currency: 'TRY',
-      basketId: 'kp_basket_' + Date.now(),
+      basketId: 'kp_basket_' + crypto.randomBytes(16).toString('hex'),
       paymentGroup: 'PRODUCT',
       callbackUrl: callbackUrl,
       enabledInstallments: [1, 2, 3, 6, 9],
@@ -908,7 +983,7 @@ const server = http.createServer(async (req, res) => {
           const fatura={ad:companyName,vkn,vd,il:buyerCity,adres:buyerAddress,tel:phone,email:field(user.fatura?.email)||email};
           await db.collection('users').updateOne({_id:user._id},{$set:{fatura}});
         }
-        await db.collection('pendingPayments').updateOne({ _id: crypto.createHash('sha256').update(result.token).digest('hex') }, { $setOnInsert: { email, conversationId: request.conversationId, basketId: request.basketId, total: 1500, currency: 'TRY', legalVersion: legal.VERSION, invoiceType:company?"company":"personal", createdAt: new Date(), processed: false } }, { upsert: true });
+        await db.collection('pendingPayments').updateOne({ _id: crypto.createHash('sha256').update(result.token).digest('hex') }, { $setOnInsert: { email, memberId: String(user._id), conversationId: request.conversationId, basketId: request.basketId, total: 1500, currency: 'TRY', legalVersion: legal.VERSION, invoiceType:company?"company":"personal", createdAt: new Date(), processed: false } }, { upsert: true });
       } catch (e) { jsonResponse(res, 503, { error: 'Ödeme kaydı hazırlanamadı. Lütfen yeniden deneyin.' }); return; }
       console.log('iyzico ödeme formu durumu: success');
       jsonResponse(res,200,page);
@@ -916,109 +991,31 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // ── iyzico Callback (ödeme sonucu) ──
+  // iyzico posts a form token. Never take a member id or an approval from the browser.
   if (parsed.pathname === '/api/odeme-callback') {
-    // The payment token, not a query-string email, identifies the buyer.
-
-    // iyzico POST ile form-urlencoded token gönderir
-    let rawBody = '';
-    await new Promise(r => { req.on('data', c => rawBody += c); req.on('end', r); });
-    const params = new URLSearchParams(rawBody);
-    const token = params.get('token') || parsed.query.token || '';
-
-    if (!token || token.length > 1024 || !db) {
-      res.writeHead(400); res.end(JSON.stringify({ error: 'Token yok' })); return;
+    res.setHeader('Cache-Control','private, no-store');
+    res.setHeader('Referrer-Policy','no-referrer');
+    if (!['POST', 'GET'].includes(req.method)) { res.writeHead(405); res.end(); return; }
+    let state = 'unknown';
+    try {
+      let body = '';
+      for await (const chunk of req) {
+        body += chunk;
+        if (body.length > 16384) { res.writeHead(413); res.end(); return; }
+      }
+      const token = new URLSearchParams(body).get('token') || parsed.query.token;
+      if (db || await waitForDb()) state = await checkoutAccess.callback(token);
+    } catch {
+      console.error('iyzico ödeme durumu doğrulanamadı');
     }
-
-    const pendingId = crypto.createHash('sha256').update(token).digest('hex');
-    const pending = await db.collection('pendingPayments').findOne({ _id: pendingId });
-    if (!pending) { jsonResponse(res, 400, { error: 'Doğrulanmış sipariş kaydı bulunamadı' }); return; }
-    const email = pending.email;
-    if (pending.processed) { res.writeHead(303, { Location: '/?odeme=basarili', 'Cache-Control': 'no-store' }); res.end(); return; }
-    iyzipay.checkoutForm.retrieve({ locale: 'tr', conversationId: pending.conversationId, token }, async function(err, result) {
-      if (err || !result) {
-        console.error('iyzico sonucu alınamadı');
-        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><script>window.location.href='https://komisyonhesap.com?odeme=hata';<\/script></head><body></body></html>`;
-        res.writeHead(200, { 'Content-Type': 'text/html' });
-        res.end(html); return;
-      }
-      console.log('iyzico ödeme sonucu:', result?.paymentStatus);
-      const basarili = result.status === 'success' && result.paymentStatus === 'SUCCESS' && Number(result.price) === pending.total && Number(result.paidPrice) >= pending.total && result.currency === pending.currency && result.basketId === pending.basketId && typeof result.paymentId === 'string' && result.paymentId.trim() !== '';
-      if (basarili && email && db) {
-        const now = new Date(), end = new Date(now.getTime()+365*86400000);
-        await db.collection('paymentReceipts').updateOne({ _id: result.paymentId }, { $setOnInsert: { email, paidAt: now, expiresAt: end, total: pending.total, paidTotal: Number(result.paidPrice), currency: pending.currency, legalVersion: pending.legalVersion } }, { upsert: true });
-        const receipt = await db.collection('paymentReceipts').findOne({ _id: result.paymentId });
-        if (!receipt || receipt.email !== email) { jsonResponse(res, 400, { error: 'Ödeme sahipliği doğrulanamadı' }); return; }
-        const odemeTarihi = receipt.paidAt;
-        const uyelikBitis = receipt.expiresAt;
-        const user = await db.collection('users').findOne({ email });
-        await db.collection('users').updateOne(
-          { email },
-          { $set: { premium: true, odemeTarihi, uyelikBitis, iyzicoPaymentId: result.paymentId } }
-        );
-
-        // Premium teşekkür maili gönder
-        await db.collection('pendingPayments').updateOne({ _id: pendingId }, { $set: { processed: true, processedAt: new Date(), paymentId: result.paymentId } });
-        if (RESEND_API_KEY) {
-          const ad = user ? user.ad : email;
-          const bitisTarihi = uyelikBitis.toLocaleDateString('tr-TR');
-          fetch('https://api.resend.com/emails', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + RESEND_API_KEY },
-            body: JSON.stringify({
-              from: 'komisyonhesap <info@komisyonhesap.com>',
-              to: [email],
-              subject: '🎉 Premium üyeliğiniz aktif!',
-              html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:0;background:#fff">
-                <div style="background:linear-gradient(135deg,#1A1A2E,#16213E);padding:2.5rem 2rem;text-align:center;border-radius:16px 16px 0 0">
-                  <div style="font-size:48px;margin-bottom:12px">🎉</div>
-                  <div style="font-size:24px;font-weight:900;color:#fff;margin-bottom:6px">Artık Premium Üyesiniz!</div>
-                  <div style="font-size:14px;color:rgba(255,255,255,.5)">komisyonhesap.com</div>
-                </div>
-                <div style="padding:2rem;border:1px solid #eee;border-top:none;border-radius:0 0 16px 16px">
-                  <p style="font-size:15px;color:#374151;margin-bottom:1rem">Merhaba <strong>${blogEsc(ad)}</strong>,</p>
-                  <p style="font-size:14px;color:#6B7280;line-height:1.7;margin-bottom:1.5rem">
-                    Premium üyeliğiniz başarıyla aktive edildi. Artık Trendyol'daki tüm ürünlerinizin gerçek net karını görebilirsiniz.
-                  </p>
-                  <div style="background:#F8F9FA;border-radius:12px;padding:1.25rem;margin-bottom:1.5rem">
-                    <div style="display:flex;justify-content:space-between;margin-bottom:8px">
-                      <span style="font-size:13px;color:#6B7280">Üyelik Türü</span>
-                      <span style="font-size:13px;font-weight:700;color:#111">Premium Yıllık</span>
-                    </div>
-                    <div style="display:flex;justify-content:space-between;margin-bottom:8px">
-                      <span style="font-size:13px;color:#6B7280">Başlangıç</span>
-                      <span style="font-size:13px;font-weight:700;color:#111">${odemeTarihi.toLocaleDateString('tr-TR')}</span>
-                    </div>
-                    <div style="display:flex;justify-content:space-between">
-                      <span style="font-size:13px;color:#6B7280">Bitiş Tarihi</span>
-                      <span style="font-size:13px;font-weight:700;color:#F27A1A">${bitisTarihi}</span>
-                    </div>
-                  </div>
-                  <div style="margin-bottom:1.5rem">
-                    <div style="font-size:13px;font-weight:700;color:#111;margin-bottom:10px">Neler yapabilirsiniz?</div>
-                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="color:#10B981;font-weight:700">✓</span><span style="font-size:13px;color:#6B7280">Trendyol mağazanı bağla, ürünlerin otomatik gelsin</span></div>
-                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="color:#10B981;font-weight:700">✓</span><span style="font-size:13px;color:#6B7280">Komisyon + KDV + Stopaj otomatik hesaplanır</span></div>
-                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="color:#10B981;font-weight:700">✓</span><span style="font-size:13px;color:#6B7280">Karlı ve zararlı ürünleri anında ayırt et</span></div>
-                    <div style="display:flex;align-items:center;gap:8px"><span style="color:#10B981;font-weight:700">✓</span><span style="font-size:13px;color:#6B7280">Anlaşmalı kargo fiyatları dahil hesaplama</span></div>
-                  </div>
-                  <a href="https://komisyonhesap.com/panel" style="display:block;text-align:center;padding:14px;background:#F27A1A;color:#fff;border-radius:10px;text-decoration:none;font-size:15px;font-weight:800">Hemen Başla →</a>
-                  <p style="font-size:12px;color:#9CA3AF;text-align:center;margin-top:1.5rem">Herhangi bir sorunuz için <a href="mailto:info@komisyonhesap.com" style="color:#F27A1A">info@komisyonhesap.com</a> adresine yazabilirsiniz.</p>
-                </div>
-              </div>`
-            })
-          }).catch(e => console.error('Premium mail hatası:', e.message));
-        }
-
-        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><script>window.location.href='https://komisyonhesap.com?odeme=basarili';<\/script></head><body></body></html>`;
-        res.writeHead(200, { 'Content-Type': 'text/html' });
-        res.end(html);
-      } else {
-        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><script>window.location.href='https://komisyonhesap.com?odeme=basarisiz';<\/script></head><body></body></html>`;
-        res.writeHead(200, { 'Content-Type': 'text/html' });
-        res.end(html);
-      }
-    });
-    return;
+    if (state === 'invalid') {
+      jsonResponse(res,400,{error:'Doğrulanmış sipariş kaydı bulunamadı.'});return;
+    }
+    const location = state === 'approved' ? '/?odeme=basarili'
+      : state === 'review' ? '/odeme?durum=inceleme'
+      : state === 'failed' ? '/odeme?durum=basarisiz' : '/odeme?durum=kontrol';
+    res.writeHead(303, { Location: location });
+    res.end(); return;
   }
 
   // İletişim formu

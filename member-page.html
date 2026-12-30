@@ -57,6 +57,7 @@ h1{font-size:clamp(26px,3vw,32px);line-height:1.2;letter-spacing:-.045em;margin-
 #days{margin-left:auto;text-align:right;color:#b5f2e1;font-size:13px;font-weight:600;max-width:105px}
 .price strong{font-weight:680;display:block;font-size:26px;letter-spacing:-.7px;line-height:1.25;margin-bottom:5px}
 #state{margin-top:12px;font-size:14px}
+#recheck{margin-top:16px;max-width:100%;color:#12344a;background:white;font-size:14px}
 .support{width:fit-content;gap:8px;padding:8px 4px;margin-top:10px;color:var(--sub);font-weight:550}
 .support:hover{color:var(--green);text-decoration:underline}
 .support svg{width:17px;height:17px}
@@ -159,7 +160,8 @@ output[data-ok]{background:var(--tint);color:var(--green)}
     <span id="days"></span>
    </div>
    <div id="price" class="price" hidden><strong>1.500 TL / yıl</strong><small>KDV dâhil tek ödeme. Otomatik yenileme yok.</small></div>
-   <p id="state" hidden></p>
+   <p id="state" aria-live="polite" hidden></p>
+   <button type="button" id="recheck" hidden>Ödeme durumunu kontrol et</button>
   </section>
   <a class="support" href="mailto:info@komisyonhesap.com">
    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14v-2a9 9 0 0 1 18 0v5c0 3-2 4-5 4h-4"/><rect x="3" y="11" width="4.5" height="7" rx="2"/><rect x="16.5" y="11" width="4.5" height="7" rx="2"/></svg>
@@ -320,6 +322,7 @@ form('privacy',async data=>{const r=await api('/api/member/veri-talebi',data);re
 $('logout').onclick=()=>window.KHMember.logout();
 let cleared=false;
 window.addEventListener('kh-reset',()=>{
+ clearTimeout(reviewTimer);$('recheck').hidden=true;
  cleared=true;proof='';$('mail-confirm').hidden=true;
  $('content').hidden=$('settings').hidden=$('resume').hidden=$('checkout').hidden=$('error').hidden=true;
  $('headline').textContent='Oturum kontrol ediliyor…';
@@ -327,7 +330,33 @@ window.addEventListener('kh-reset',()=>{
  for(const el of document.forms)el.reset();
  for(const out of document.querySelectorAll('output'))out.textContent='';
 });
-function showMembership(user){
+let reviewTimer;
+let checkingPayment=false;
+function queueReview(){
+ clearTimeout(reviewTimer);
+ if(!cleared)reviewTimer=setTimeout(checkPayment,21000);
+}
+async function checkPayment(){
+ if(cleared||checkingPayment)return;
+ if(document.hidden){queueReview();return}
+ const button=$('recheck');
+ checkingPayment=true;button.disabled=true;button.textContent='Kontrol ediliyor…';
+ try{
+  const {status}=await api('/api/member/odeme-durum',{});
+  if(cleared)return;
+  if(status==='approved'){location.replace('/?odeme=basarili');return}
+  if(status==='failed'){location.replace('/odeme?durum=basarisiz');return}
+  if(status==='none'){location.replace('/odeme');return}
+  $('state').textContent='Ödemen henüz onaylanmadı. Yeniden ödeme yapma. Onay geldiğinde Trendyol API ekranı otomatik açılacak.';
+ }catch{
+  if(!cleared)$('state').textContent='Ödeme durumu şu anda alınamadı. Yeniden ödeme yapma. Kontrol otomatik tekrarlanacak.';
+ }finally{
+  checkingPayment=false;button.disabled=false;button.textContent='Ödeme durumunu kontrol et';
+ }
+ queueReview();
+}
+$('recheck').addEventListener('click',checkPayment);
+function showMembership(user,review=false){
  const paid=user.panelAccess===true;
  const path=panelPath(location.search);
  $('panel-logo').href=paid?path:'/odeme';
@@ -341,14 +370,16 @@ function showMembership(user){
  const end=user.uyelikBitis?new Date(user.uyelikBitis):null;
  const validEnd=end&&Number.isFinite(end.getTime());
  const expired=validEnd&&end.getTime()<=Date.now();
- const failed=new URLSearchParams(location.search).get('durum')==='basarisiz';
+ const result=new URLSearchParams(location.search).get('durum');
+ const failed=result==='basarisiz';
+ const checking=!paid&&review===true;
  $('headline').textContent=paid?'Hesabım ve Üyelik':'Üyelik ve ödeme';
  document.title=$('headline').textContent+' | KomisyonHesap';
  $('status').textContent=paid?'Aktif':expired?'Süresi doldu':'Ödeme bekliyor';
  $('status').toggleAttribute('data-due',!paid);
  $('price').hidden=$('state').hidden=paid;
  $('mail-confirm').hidden=paid||!!user.emailVerified;
- $('checkout').hidden=paid||!user.emailVerified;
+ $('checkout').hidden=paid||checking||!user.emailVerified;
  $('resume').hidden=!paid;
  const directSeller=document.getElementById('direct-seller');if(directSeller)directSeller.hidden=!paid;
  $('expiry').hidden=!(paid&&validEnd);
@@ -361,7 +392,16 @@ function showMembership(user){
   $('term').textContent='Trendyol kâr analizi ve ön muhasebe';
   $('label').textContent=expired?'Üyeliğini yenile':'Üyeliğini etkinleştir';
   $('state').textContent=failed?'Ödeme tamamlanamadı. Tekrar deneyebilir veya destek alabilirsin.':'Ödeme onaylandığında Trendyol mağazanı bağlayabilirsin.';
-  if(failed)$('state').setAttribute('role','alert');
+  if(checking){
+   $('status').textContent='Ödeme inceleniyor';
+   $('state').textContent='Ödemen kontrol ediliyor. Yeniden ödeme yapma. Onay geldiğinde Trendyol API ekranı otomatik açılacak.';
+   $('mail-confirm').hidden=$('price').hidden=true;
+   $('recheck').hidden=false;
+   void checkPayment();
+  }else if(result==='kontrol'){
+   $('state').textContent='Ödeme doğrulanamadı. Kartında tahsilat görünüyorsa yeniden ödeme yapmadan destek al.';
+   $('state').setAttribute('role','alert');
+  }else if(failed)$('state').setAttribute('role','alert');
  }
  for(const [k,v] of Object.entries(user.fatura||{})){
   const el=$('billing').elements.namedItem(k);
@@ -377,8 +417,9 @@ function showMembership(user){
 }
 (async()=>{
  try{
-  const {user}=await api('/api/member/oturum');
-  if(!cleared)showMembership(user);
+  const {user,review}=await api('/api/member/oturum');
+  if(!cleared&&user.panelAccess&&location.pathname==='/odeme'){location.replace('/panel?ekran=baglanti');return}
+  if(!cleared)showMembership(user,review);
  }catch{
   if(cleared)return;
   $('headline').textContent='Üyelik bilgileri alınamadı.';
