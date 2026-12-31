@@ -29,7 +29,7 @@ test('active premium accounts see account settings, cannot start a second checko
  const headers={cookie:registration.headers['Set-Cookie'].split(';')[0]};
  const user=api.db.stores.users[0];Object.assign(user,{premium:true,uyelikBitis:until});
  const summary=await api.request('/uyelik',undefined,headers);assert.equal(summary.status,200);assert.match(summary.body,/id="resume"/);
- for(const path of ['/odeme','/odeme?devam=1'])assert.equal((await api.request(path,undefined,headers)).headers.Location,'/panel');
+ for(const path of ['/odeme','/odeme?devam=1'])assert.equal((await api.request(path,undefined,headers)).headers.Location,'/panel?ekran=baglanti');
  assert.equal((await api.request('/api/odeme-token',{},headers)).status,409);
  user.uyelikBitis=new Date(0);
  assert.equal((await api.request('/panel',undefined,headers)).headers.Location,'/odeme');

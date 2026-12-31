@@ -8,14 +8,14 @@ function memory(){
   async deleteMany(q){let count=0;for(let i=rows.length-1;i>=0;i--)if(match(rows[i],q)){rows.splice(i,1);count++;}return{deletedCount:count};},
   async insertOne(r){const d={_id:(rows.length+1).toString(16).padStart(24,'0'),...r};rows.push(d);return {insertedId:d._id};},
   async findOne(q){return rows.find(r=>match(r,q))||null;},
-  async updateOne(q,u,opt={}){let r=rows.find(x=>match(x,q));const fresh=!r;if(!r){if(!opt.upsert)return {};r={_id:(rows.length+1).toString(16).padStart(24,'0'),...q};rows.push(r);}apply(r,u,fresh);return{};},
+  async updateOne(q,u,opt={}){let r=rows.find(x=>match(x,q));const fresh=!r;if(!r){if(!opt.upsert)return {acknowledged:true,matchedCount:0,modifiedCount:0,upsertedCount:0,upsertedId:null};r={_id:(rows.length+1).toString(16).padStart(24,'0'),...q};rows.push(r);}const before=JSON.stringify(r);apply(r,u,fresh);return{acknowledged:true,matchedCount:fresh?0:1,modifiedCount:!fresh&&before!==JSON.stringify(r)?1:0,upsertedCount:fresh?1:0,upsertedId:fresh?r._id:null};},
   async findOneAndUpdate(q,u,opt={}){let r=rows.find(x=>match(x,q));const fresh=!r;if(!r){if(!opt.upsert)return null;r={...q};rows.push(r);}apply(r,u,fresh);return {...r};},
   find(q={}){const c={sort(){return c;},project(){return c;},limit(){return c;},async toArray(){return rows.filter(r=>match(r,q));}};return c;}
  };}};
 }
 function res(){return {headers:{},setHeader(k,v){this.headers[k]=v;},writeHead(status,headers){this.status=status;Object.assign(this.headers,headers);},end(body){this.body=body;this.done?.();}};}
 async function app(sharedDb,fetchImpl){
- const db=sharedDb||memory(),notices=[],mailbox=[];let mailDown=false;let handler;let payment={status:'success',paymentStatus:'SUCCESS',paymentId:'p-1',price:'1500.00',paidPrice:'1500.00',currency:'TRY',basketId:'test-basket'};let initialization,initializationReply;
+ const db=sharedDb||memory(),notices=[],mailbox=[];let mailDown=false;let handler;let payment={status:'success',paymentStatus:'SUCCESS',paymentId:'p-1',fraudStatus:1,price:'1500.00',paidPrice:'1500.00',currency:'TRY',basketId:'test-basket'};let initialization,initializationReply;const providerLookups=[];
  const context={__dirname,console:{log(){},error(){}},Buffer,URL,URLSearchParams,fetch:fetchImpl||(()=>{throw Error('No external mail in tests');}),process:{env:{MONGO_URI:'test',KH_MEMBER_MFA_KEY:'37'.repeat(32),ADMIN_SIFRE:'test-admin',IYZICO_API_KEY:'test',IYZICO_SECRET:'test'}},setTimeout,clearTimeout,setInterval:()=>({unref(){}}),require(name){
   if(name==='./verify-email')return {...require('./verify-email'),sendCode:(email,code)=>require('./verify-email').sendCode(email,code,'fixture',async(_url,init)=>{
    if(mailDown)throw Error('mail offline');
@@ -25,12 +25,12 @@ async function app(sharedDb,fetchImpl){
   })};
   if(name==='http')return {createServer(h){handler=h;return {listen(){}};}};
   if(name==='mongodb')return {ObjectId:class {constructor(v){this.v=v;}toString(){return this.v;}static isValid(v){return /^[a-f0-9]{24}$/.test(v);}},MongoClient:{connect:async()=>({db:()=>db})}};
-  if(name==='iyzipay')return function(){this.checkoutForm={retrieve(_p,cb){cb(null,payment);}};this.checkoutFormInitialize={create(p,cb){initialization=p;payment.basketId=p.basketId;cb(null,initializationReply||{status:'success',token:'test-checkout-token',checkoutFormContent:'<div>Test payment form</div>'});}};};
+  if(name==='iyzipay')return function(){this.checkoutForm={retrieve(p,cb){providerLookups.push({type:'checkoutForm',...p});cb(null,payment);}};this.payment={retrieve(p,cb){providerLookups.push({type:'payment',...p});cb(null,payment);}};this.checkoutFormInitialize={create(p,cb){initialization=p;payment.basketId=p.basketId;payment.conversationId=p.conversationId;cb(null,initializationReply||{status:'success',token:'test-checkout-token',checkoutFormContent:'<div>Test payment form</div>'});}};};
   if(name==='./member-notifications')return {createMemberNotifications:()=>({flush:async()=>{},enqueue:async(...args)=>notices.push(args)})};
   return require(name.startsWith('./')?path.join(__dirname,name):name);
  }};
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'server.js'),'utf8'),context);await vm.runInContext('dbReady',context);
- return {db,notices,mailbox,setMailDown(v){mailDown=v},async signup(data,headers={}){
+ return {db,notices,mailbox,providerLookups,setMailDown(v){mailDown=v},async signup(data,headers={}){
    const start=await this.request('/api/kayit',data,headers);
    if(start.status!==202)return start;
    const {challenge}=JSON.parse(start.body);

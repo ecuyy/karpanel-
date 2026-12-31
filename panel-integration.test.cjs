@@ -34,7 +34,7 @@ test('first registration, verified payment, private bridge, page refresh, logout
  assert.equal((await a.request('/api/odeme-token',checkoutBuyer,h)).status,200);assert.equal(calls,0);
  assert.equal((await a.request('/_api/connection',undefined,h)).status,403);
  const cb=await a.request('/api/odeme-callback','token=test-checkout-token');
- assert.match(cb.body,/odeme=basarili/);
+ assert.equal(cb.status,303);assert.equal(cb.headers.Location,'/?odeme=basarili');
  assert.equal(JSON.parse((await a.request('/api/member/oturum',undefined,h)).body).user.panelAccess,true);
  for(const path of ['/panel','/panel/','/panel?ekran=gelir-gider']){
   const r=await a.request(path,undefined,h);assert.equal(r.status,200);assert.match(String(r.body),/Panel/);assert.match(r.headers['Content-Security-Policy'],/connect-src 'self'/);assert(!r.headers['Set-Cookie']);assert.match(r.headers['Cache-Control'],/no-store/);
@@ -52,10 +52,11 @@ test('first registration, verified payment, private bridge, page refresh, logout
 test('public auth has no product spreadsheet, premium overrides or trial welcome and uses only server membership for routing',()=>{
  const html=fs.readFileSync(__dirname+'/karpanel.html','utf8');
  assert.doesNotMatch(html,/app-section|type="file"|xlsx|api\/urunler|trialAktif|kp_user|PREMIUM_EMAILS|kdGo\(|trial-welcome-overlay/i);
- const targets=[],ctx={location:{replace:x=>targets.push(x)},notifyOtherTabs(){}};
+ const targets=[],ctx={URLSearchParams,location:{search:'',replace:x=>targets.push(x)},notifyOtherTabs(){}};
  vm.runInNewContext(html.slice(html.indexOf('function enterMember('),html.indexOf('async function logout(')),ctx);
  ctx.enterMember({premium:true,trialAktif:true});ctx.enterMember({panelAccess:'true'});ctx.enterMember({panelAccess:true});
- assert.deepEqual(targets,['/odeme','/odeme','/panel']);
+ ctx.location.search='?odeme=basarili';ctx.enterMember({panelAccess:false});ctx.enterMember({panelAccess:true});
+ assert.deepEqual(targets,['/odeme','/odeme','/panel','/odeme','/panel?ekran=baglanti']);
 });
 test('the logo and back button return to an allowed panel section and preserve its period',()=>{
  const page=fs.readFileSync(__dirname+'/member-page.html','utf8');
@@ -106,10 +107,10 @@ test('new and returning unpaid members supply missing details before the provide
   assert.equal((await a.request('/_api/connection',undefined,h)).status,403);
   a.setPayment({paymentStatus:returning?'SUCCESS':'FAILURE'});
   const cb=await a.request('/api/odeme-callback','token=test-checkout-token');
-  assert.match(cb.body,returning?/odeme=basarili/:/odeme=basarisiz/);
+  assert.equal(cb.status,303);assert.equal(cb.headers.Location,returning?'/?odeme=basarili':'/odeme?durum=basarisiz');
   assert.equal(JSON.parse((await a.request('/api/member/oturum',undefined,h)).body).user.panelAccess,returning);
   if(!returning)assert.equal((await a.request('/panel',undefined,h)).headers.Location,'/odeme');
-  else assert.equal((await a.request('/odeme',undefined,h)).headers.Location,'/panel');
+  else assert.equal((await a.request('/odeme',undefined,h)).headers.Location,'/panel?ekran=baglanti');
  }
 });
 test('unavailable checkout and expired consent leave the account unpaid and retryable',async()=>{

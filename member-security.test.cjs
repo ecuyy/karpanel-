@@ -87,11 +87,13 @@ test('payment is bound to its authenticated owner, legal acceptance, amount and 
   assert.equal((await a.request('/api/odeme-token', checkoutBuyer, headers)).status, 200);
   assert.equal(a.db.stores.pendingPayments[0].email, account().email);
   const paid = await a.request('/api/odeme-callback?email=other@example.invalid', 'token=test-checkout-token');
-  assert.equal(paid.status, 200); assert.equal(a.db.stores.users[0].premium, true);
+  assert.equal(paid.status,303);assert.equal(paid.headers.Location,'/?odeme=basarili'); assert.equal(a.db.stores.users[0].premium, true);
   const end = a.db.stores.users[0].uyelikBitis;
   assert.equal(a.db.stores.paymentReceipts[0].email, account().email);
-  assert.equal((await a.request('/api/odeme-callback', 'token=test-checkout-token')).status, 303);
-  assert.equal(a.db.stores.users[0].uyelikBitis, end);
+  const repeat=await a.request('/api/odeme-callback', 'token=test-checkout-token');
+  assert.equal(repeat.status,303);assert.equal(repeat.headers.Location,'/?odeme=basarili');
+  assert.equal(a.db.stores.users[0].uyelikBitis,end);assert.equal(a.db.stores.paymentReceipts.length,1);
+  assert.equal(a.providerLookups.length,1);
   assert.equal((await a.request('/api/odeme-callback?email=owner@example.invalid', 'token=unknown-token')).status, 400);
 });
 test('a successful-looking payment with the wrong amount cannot activate premium', async () => {

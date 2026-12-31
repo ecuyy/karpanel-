@@ -21,4 +21,4 @@ jobs:
           node-version: "24"
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-fund --no-audit
-      - run: node --test *.test.cjs *.test.js
+      - run: node --test *.test.cjs *.test.js test/*.test.js

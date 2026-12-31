@@ -11,18 +11,6 @@ require('./native/reconcile.test.cjs');
 
 function fixture(){
  const db=memory(),jobs=[],history=[];
- // The shared test DB returns {} for updateOne. Match the MongoDB driver's result.
- const collection=db.collection.bind(db);
- db.collection=name=>{
-  const c=collection(name);
-  const update=c.updateOne;
-  c.updateOne=async(q,u,o)=>{
-   const matchedCount=await c.findOne(q)?1:0;
-   await update(q,u,o);
-   return {matchedCount};
-  };
-  return c;
- };
  const alice={_id:'1'.repeat(24),premium:true,uyelikBitis:'2099-01-01'};
  const bob={...alice,_id:'2'.repeat(24)};
  db.stores.users=[alice,bob];
@@ -115,7 +103,7 @@ test('budget guard stops imports before contacting the API',async()=>{
  db.stores.khSellerUsage=[{_id:new Date().toISOString().slice(0,7),bytes:512*1024*1024}];
  assert.equal((await request('connection',creds)).status,429);assert.deepEqual(history,[]);
 });
-test('new paid members use the direct panel; old accounts can opt in without losing the previous page',async t=>{
+test('new paid members use the full private customer panel; existing native connections keep their dashboard',async t=>{
  const prior=process.env.KH_SELLER_DATA_KEY,first=process.env.KH_SELLER_PANEL_FROM;
  process.env.KH_SELLER_DATA_KEY=randomBytes(32).toString('hex');
  process.env.KH_SELLER_PANEL_FROM='2026-12-29T09:51:00Z';
@@ -123,15 +111,44 @@ test('new paid members use the direct panel; old accounts can opt in without los
   if(prior===undefined)delete process.env.KH_SELLER_DATA_KEY;else process.env.KH_SELLER_DATA_KEY=prior;
   if(first===undefined)delete process.env.KH_SELLER_PANEL_FROM;else process.env.KH_SELLER_PANEL_FROM=first;
  });
- const {app}=require('./test-server.cjs');
- let external=0;
- const a=await app(undefined,async()=>{external++;throw Error('unexpected external request');});
+ const {app,checkoutBuyer}=require('./test-server.cjs');
+ const {UPSTREAM}=require('./customer-panel');
+ let bridgeCalls=0,panelCalls=0;
+ const a=await app(undefined,async(url,init)=>{
+  if(url===UPSTREAM+'/_api/memberBridge'){
+   const exchange=await a.request('/api/customer-panel/exchange',init.body,{'content-type':'application/json'});
+   assert.equal(exchange.status,200);
+   assert.equal(JSON.parse(exchange.body).active,true);
+   assert(!exchange.body.includes('seller@test.invalid'));
+   bridgeCalls++;
+   return new Response('{}',{headers:{'set-cookie':'kh_customer_session=test-native-compat; HttpOnly; Secure'}});
+  }
+  assert.equal(init.headers.Cookie,'kh_customer_session=test-native-compat');
+  assert.equal(url,UPSTREAM+'/panel');
+  panelCalls++;
+  return new Response('<main>Full private customer panel</main>',{headers:{'content-type':'text/html'}});
+ });
  const registration=await a.signup({ad:'Seller Testing',email:'seller@test.invalid',sifre:'sample-password',termsVersion:'2026-12-28'});
  const h={cookie:registration.headers['Set-Cookie'].split(';')[0],origin:'https://komisyonhesap.com',host:'komisyonhesap.com','content-type':'application/json'};
  assert.equal((await a.request('/satici-paneli',undefined,h)).headers.Location,'/odeme');
+ assert.equal((await a.request('/panel?ekran=baglanti',undefined,h)).headers.Location,'/odeme');
+ assert.equal((await a.request('/api/satici/panel',undefined,h)).status,403);
+ assert.equal(bridgeCalls,0);
  const member=a.db.stores.users[0];
- Object.assign(member,{premium:true,kayitTarihi:new Date('2026-12-29T16:00:00Z'),uyelikBitis:'2099-01-01'});
- assert.equal((await a.request('/panel',undefined,h)).headers.Location,'/satici-paneli');
+ await a.request('/api/member/odeme-onay',{version:'2026-12-28'},h);
+ await a.request('/api/odeme-token',checkoutBuyer,h);
+ const callback=await a.request('/api/odeme-callback','token=test-checkout-token');
+ assert.equal(callback.status,303);assert.equal(callback.headers.Location,'/?odeme=basarili');
+ assert.equal(JSON.parse((await a.request('/api/member/oturum',undefined,h)).body).user.panelAccess,true);
+ for(const path of ['/panel','/panel?ekran=baglanti']){
+  const panel=await a.request(path,undefined,h);
+  assert.equal(panel.status,200);assert.match(panel.body,/Full private customer panel/);
+  assert.match(panel.headers['Content-Security-Policy'],/connect-src 'self'/);
+  assert.match(panel.headers['Cache-Control'],/no-store/);
+ }
+ assert.equal(bridgeCalls,1);assert.equal(panelCalls,2);
+ // Existing native data stays on its own panel. No credentials are copied or
+ // bridge calls made when the legacy connection already exists.
  const native=await a.request('/satici-paneli',undefined,h);
  assert.equal(native.status,200);
  const view=String(native.body).match(/data-view="([a-f0-9]{32})"/)[1];
@@ -145,5 +162,6 @@ test('new paid members use the direct panel; old accounts can opt in without los
  member.kayitTarihi=new Date(0);
  await a.db.collection('khSellerLinks').insertOne({_id:String(member._id)});
  assert.equal((await a.request('/panel',undefined,h)).headers.Location,'/satici-paneli');
- assert.equal(external,0);
+ assert.equal((await a.request('/panel?ekran=baglanti',undefined,h)).headers.Location,'/satici-paneli#baglanti');
+ assert.equal(bridgeCalls,1);assert.equal(panelCalls,2);
 });
